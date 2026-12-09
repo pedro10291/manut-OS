@@ -2,7 +2,7 @@ import { fmtDate, toast } from "./utils.js";
 
 export function gerarPDF(os, tecnicosData) {
   if (!window.jspdf || !window.jspdf.jsPDF) { 
-    alert('A biblioteca de PDF ainda está a carregar. Aguarde.'); 
+    alert('A biblioteca de PDF ainda está carregando. Aguarde.'); 
     return; 
   }
   const { jsPDF } = window.jspdf;
@@ -35,71 +35,110 @@ export function gerarPDF(os, tecnicosData) {
   function val(x, y, w, h, text) { cell(x, y, w, h, text, { fs: 8 }); }
 
   let y = M;
-  hdr(M, y, cw, 8, 'ORDEM DE SERVIÇO — F-ZZ-181B-0020 (v2)'); y += 8;
+  hdr(M, y, cw, 8, 'ORDEM DE SERVIÇO — SYSTEM OS'); y += 8;
 
-  lbl(M, y, 30, 6, 'N° OS / Chamado'); val(M + 30, y, 35, 6, os.chamado || '—');
-  lbl(M + 65, y, 30, 6, 'Tipo de Serviço'); val(M + 95, y, cw - 95, 6, 'CORRETIVA'); y += 6;
+  lbl(M, y, 30, 6, 'N° OS'); val(M + 30, y, 35, 6, os.numero ? String(os.numero).padStart(5,'0') : '—');
+  lbl(M + 65, y, 30, 6, 'Status'); val(M + 95, y, cw - 95, 6, String(os.status).toUpperCase()); y += 6;
 
-  lbl(M, y, 30, 6, 'Data de Abertura'); val(M + 30, y, 35, 6, fmtDate(os.data));
-  lbl(M + 65, y, 30, 6, 'Especialidade'); val(M + 95, y, cw - 95, 6, os.esp || '—'); y += 6;
+  lbl(M, y, 30, 6, 'Abertura'); val(M + 30, y, 35, 6, fmtDate(os.criadoEm) || '—');
+  lbl(M + 65, y, 30, 6, 'Prioridade'); val(M + 95, y, cw - 95, 6, os.prioridade ? String(os.prioridade).toUpperCase() : '—'); y += 6;
 
-  lbl(M, y, 30, 6, 'Solicitante'); val(M + 30, y, cw - 30, 6, os.solicitante || '—'); y += 6;
-  lbl(M, y, 30, 6, 'Local / Área'); val(M + 30, y, cw - 30, 6, os.area || '—'); y += 6;
-  lbl(M, y, 30, 6, 'Técnico'); val(M + 30, y, cw - 30, 6, os.tec ? tecnicosData[os.tec]?.label : '—'); y += 8;
-
-  hdr(M, y, cw, 6, 'TAG / Equipamento'); y += 6;
-  lbl(M, y, 20, 7, 'TAG:'); val(M + 20, y, 45, 7, os.tag || '—');
-  lbl(M + 65, y, 35, 7, 'Desc. Equip.:'); val(M + 100, y, cw - 100, 7, os.descEquipamento || '—'); y += 8;
+  lbl(M, y, 30, 6, 'Solicitante'); val(M + 30, y, cw - 30, 6, os.solicitanteNome || os.solicitante || '—'); y += 6;
+  lbl(M, y, 30, 6, 'Local'); val(M + 30, y, cw - 30, 6, os.local || '—'); y += 6;
   
-  hdr(M, y, cw, 6, 'Motivo / Sintoma'); y += 6;
-  val(M, y, cw, 7, os.problema || '—'); y += 8;
+  const tecNome = os.tecNome || (os.tecUid && tecnicosData[os.tecUid] ? tecnicosData[os.tecUid].nome : '—');
+  lbl(M, y, 30, 6, 'Técnico'); val(M + 30, y, cw - 30, 6, tecNome); y += 8;
 
-  hdr(M, y, cw, 6, 'Preparativos de Segurança / SSMA'); y += 6;
-  const s = os.ssma || { q1: null, q2: null, q3: null };
-  const chk = [
-    { q: '1. Os preparativos de sinalização e bloqueio foram tomados?', v: s.q1 },
-    { q: '2. A área foi isolada/sinalizada corretamente com fita/cones?', v: s.q2 },
-    { q: '3. O equipamento foi devidamente desenergizado?', v: s.q3 }
-  ];
-  chk.forEach(item => {
-    lbl(M, y, cw - 30, 5.5, item.q);
-    let txt = item.v ? `[ ${item.v === 'SIM' ? 'X' : ' '} ] SIM  [ ${item.v === 'NÃO' ? 'X' : ' '} ] NÃO` : '[   ] SIM  [   ] NÃO';
-    cell(M + cw - 30, y, 30, 5.5, txt, { fs: 7.5, align: 'center', bold: true });
-    y += 5.5;
-  });
-  
-  lbl(M, y, cw, 5, 'Ações de Contingência / SSMA:'); y += 5;
-  val(M, y, cw, 6.5, os.acoesSsma || '—'); y += 8.5;
+  hdr(M, y, cw, 6, 'Detalhes / Relato Inicial'); y += 6;
+  lbl(M, y, 30, 6, 'Categoria'); val(M + 30, y, cw - 30, 6, os.categoria || '—'); y += 6;
+  const relatoLines = doc.splitTextToSize(os.descricao || os.relato || os.titulo || '—', cw - 4);
+  const relatoH = Math.max(8, relatoLines.length * 4 + 4); cell(M, y, cw, relatoH, '');
+  doc.text(relatoLines, M + 2, y + 4); y += relatoH + 2;
 
-  hdr(M, y, cw, 6, 'Relatório Técnico / Serviço Realizado'); y += 6;
-  const srLines = doc.splitTextToSize(os.servicoRealizado || 'Aguardando preenchimento.', cw - 4);
-  const srH = Math.max(12, srLines.length * 4 + 4); cell(M, y, cw, srH, '');
-  doc.text(srLines, M + 2, y + 4); y += srH;
+  const ex = os.execucao;
+  if (ex) {
+    hdr(M, y, cw, 6, 'Checklist de Execução (Preenchido pelo Técnico)'); y += 6;
+    
+    const checkItem = (label, valText) => {
+      lbl(M, y, cw - 40, 5.5, label);
+      let v = valText;
+      if (v === 'yes') v = 'SIM';
+      if (v === 'no') v = 'NÃO';
+      cell(M + cw - 40, y, 40, 5.5, v || '—', { fs: 7.5, align: 'center', bold: true });
+      y += 5.5;
+    };
 
-  // Bloco Novo: Auditoria de Validação Digital na v2
-  if (os.tecnico?.validacao) {
-    hdr(M, y, cw, 6, 'Rastreabilidade e Validação Digital (v2)'); y += 6;
-    const v = os.tecnico.validacao;
-    const gpsTxt = v.gps ? `Lat: ${v.gps.lat.toFixed(4)}, Lng: ${v.gps.lng.toFixed(4)} (Prec: ${v.gps.precisao}m)` : "Não autorizado/indisponível";
-    doc.setFontSize(7);
-    doc.text(`• Autenticado em: ${new Date(v.data).toLocaleString('pt-BR')} | IP/Dispositivo: ${v.plataforma} (${v.tela})`, M + 2, y + 3);
-    doc.text(`• Geolocalização no ato da assinatura: ${gpsTxt}`, M + 2, y + 6);
-    y += 9;
+    checkItem('1. Chegou ao local?', ex.chegou);
+    checkItem('2. Acesso foi liberado?', ex.acessoLiberado);
+    if (ex.acessoLiberado === 'no' && ex.motivoAcesso) {
+      lbl(M, y, cw, 5, `   Motivo do impedimento: ${ex.motivoAcesso}`); y += 5;
+    }
+    checkItem('3. Local seguro?', ex.seguro);
+    checkItem('4. Desligou energia/sistemas?', ex.desligou);
+    checkItem('5. EPIs utilizados?', ex.epi);
+    checkItem('6. Serviço executado?', ex.executou);
+    checkItem('7. Problema resolvido?', ex.resolvido);
+    y += 2;
+
+    hdr(M, y, cw, 6, 'Detalhes da Execução'); y += 6;
+    
+    if (ex.diagnostico || ex.solucao) {
+      lbl(M, y, cw, 5, 'Diagnóstico:'); y += 5;
+      const dLines = doc.splitTextToSize(ex.diagnostico || '—', cw - 4);
+      const dH = Math.max(8, dLines.length * 4 + 4); cell(M, y, cw, dH, '');
+      doc.text(dLines, M + 2, y + 4); y += dH + 2;
+
+      lbl(M, y, cw, 5, 'Solução Aplicada:'); y += 5;
+      const sLines = doc.splitTextToSize(ex.solucao || '—', cw - 4);
+      const sH = Math.max(8, sLines.length * 4 + 4); cell(M, y, cw, sH, '');
+      doc.text(sLines, M + 2, y + 4); y += sH + 2;
+    } else {
+      lbl(M, y, cw, 5, 'Observações (Legado):'); y += 5;
+      const obsLines = doc.splitTextToSize(ex.observacoes || 'Nenhuma.', cw - 4);
+      const obsH = Math.max(8, obsLines.length * 4 + 4); cell(M, y, cw, obsH, '');
+      doc.text(obsLines, M + 2, y + 4); y += obsH + 2;
+    }
+
+    lbl(M, y, cw, 5, 'Materiais Utilizados:'); y += 5;
+    const matLines = doc.splitTextToSize(ex.materiais || 'Nenhum.', cw - 4);
+    const matH = Math.max(8, matLines.length * 4 + 4); cell(M, y, cw, matH, '');
+    doc.text(matLines, M + 2, y + 4); y += matH + 4;
   }
 
   // Assinaturas Visuais
-  hdr(M, y, cw, 5.5, 'Assinaturas Recolhidas'); y += 5.5;
-  const sw = cw / 3;
-  lbl(M, y, sw, 5, 'Técnico Executante'); lbl(M + sw, y, sw, 5, 'Solicitante da Área'); lbl(M + sw * 2, y, sw, 5, 'Acompanhante'); y += 5;
-  cell(M, y, sw, 18, ''); cell(M + sw, y, sw, 18, ''); cell(M + sw * 2, y, sw, 18, '');
-
-  if (os.sigTec) { try { doc.addImage(os.sigTec, 'PNG', M + 1, y + 1, sw - 2, 16); } catch(e){} }
-  if (os.sigSol) { try { doc.addImage(os.sigSol, 'PNG', M + sw + 1, y + 1, sw - 2, 16); } catch(e){} }
-  if (os.sigAcomp) { try { doc.addImage(os.sigAcomp, 'PNG', M + sw * 2 + 1, y + 1, sw - 2, 16); } catch(e){} }
-  y += 23;
+  hdr(M, y, cw, 5.5, 'Confirmação Digital / Assinaturas'); y += 5.5;
+  const sw = cw / 2;
+  lbl(M, y, sw, 5, 'Técnico Executante'); lbl(M + sw, y, sw, 5, 'Solicitante da Área'); y += 5;
+  cell(M, y, sw, 28, ''); cell(M + sw, y, sw, 28, '');
+  
+  if (ex && ex.tecAuthData) {
+    doc.setFontSize(7);
+    doc.text(`Executado por: ${ex.tecAuthData.nome}`, M + 2, y + 6);
+    doc.text(`Perfil: Técnico`, M + 2, y + 11);
+    doc.text(`Data/Hora: ${fmtDate(ex.tecAuthData.timestamp)}`, M + 2, y + 16);
+    doc.setFontSize(6);
+    doc.text(`Autenticado através de usuário logado no SYSTEM OS.`, M + 2, y + 25);
+  } else if (ex && ex.tecSignatureData) {
+    try { doc.addImage(ex.tecSignatureData, 'PNG', M + 2, y + 2, sw - 4, 20); } catch(e){}
+    doc.setFontSize(6); doc.text(`Assinado em: ${fmtDate(ex.fim)}`, M + 2, y + 26);
+  }
+  
+  if (ex && ex.reqAuthData) {
+    doc.setFontSize(7);
+    doc.text(`Validado por: ${ex.reqAuthData.nome}`, M + sw + 2, y + 6);
+    doc.text(`Perfil: Solicitante`, M + sw + 2, y + 11);
+    doc.text(`Data/Hora: ${fmtDate(ex.reqAuthData.timestamp)}`, M + sw + 2, y + 16);
+    doc.setFontSize(6);
+    doc.text(`Autenticado através de usuário logado no SYSTEM OS.`, M + sw + 2, y + 25);
+  } else if (ex && ex.reqSignatureData) {
+    try { doc.addImage(ex.reqSignatureData, 'PNG', M + sw + 2, y + 2, sw - 4, 20); } catch(e){}
+    doc.setFontSize(6); doc.text(`Validado em: ${fmtDate(ex.dataAssinaturaReq)}`, M + sw + 2, y + 26);
+  }
+  y += 32;
 
   doc.setFontSize(7); doc.setTextColor(140, 140, 140);
-  doc.text('Sistema com Arquitetura Corporativa Modular v2', M, y);
-  doc.save(`OS_${os.chamado || os.id}_v2.pdf`);
-  toast('PDF Gerado com Auditoria ✔');
+  doc.text('Gerado pelo SYSTEM OS', M, y);
+  
+  doc.save(`OS_${String(os.numero||'').padStart(5,'0')}.pdf`);
+  if (window.showToast) window.showToast('PDF Gerado com Sucesso', 'success');
 }

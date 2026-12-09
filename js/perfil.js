@@ -2,6 +2,7 @@
    SISTEMA OS v2 — Perfil Module
    ======================================================= */
 
+import { STATUS } from './status.js';
 import { requireAuth, fazerLogout, recuperarSenha, getUsuarioAtual } from './auth.js';
 import { initUI, showToast, renderSidebarUser, applyRoleVisibility, hideLoader, applyTheme, getTheme } from './ui.js';
 import { formatDate, getInitials, getAvatarColor, escapeHtml } from './utils.js';
@@ -56,7 +57,7 @@ async function renderProfile(user) {
     const osSnap = await get(ref(database, 'ordensServico'));
     const allOS = osSnap.val() || {};
     const myOS = Object.values(allOS).filter(os =>
-      os.tecId === user.tecId && (os.status === 'aberta' || os.status === 'andamento')
+      os.tecId === user.tecId && (os.status === STATUS.ABERTA || os.status === STATUS.ANDAMENTO)
     ).length;
     document.getElementById('profile-os-count').textContent = myOS;
   } else if (user.role === 'admin') {
@@ -93,29 +94,17 @@ function setupActions(user) {
   document.getElementById('btn-logout-profile')?.addEventListener('click', fazerLogout);
   document.getElementById('btn-logout')?.addEventListener('click', fazerLogout);
 
-  // Theme buttons
+  // Theme buttons (light mode only — dark desativado)
   const darkBtn  = document.getElementById('theme-dark-btn');
   const lightBtn = document.getElementById('theme-light-btn');
+  if (lightBtn) lightBtn.classList.add('btn-primary');
+  if (darkBtn)  darkBtn.disabled = true;
+  darkBtn?.addEventListener('click',  () => showToast('Dark mode desativado nesta versão.', 'info'));
+  lightBtn?.addEventListener('click', () => showToast('Tema claro já está ativo.', 'info'));
 
-  function updateThemeBtns() {
-    const current = getTheme();
-    if (darkBtn)  darkBtn.classList.toggle('btn-primary',  current === 'dark');
-    if (lightBtn) lightBtn.classList.toggle('btn-primary', current === 'light');
-  }
-  updateThemeBtns();
-
-  darkBtn?.addEventListener('click',  () => { applyTheme('dark');  updateThemeBtns(); showToast('Tema escuro ativado.', 'info'); });
-  lightBtn?.addEventListener('click', () => { applyTheme('light'); updateThemeBtns(); showToast('Tema claro ativado.', 'info'); });
-
-  // Theme toggle in header
+  // Header theme toggle (no-op no light-only)
   document.getElementById('theme-toggle')?.addEventListener('click', () => {
-    const next = getTheme() === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    updateThemeBtns();
-    const iconD = document.getElementById('theme-icon-dark');
-    const iconL = document.getElementById('theme-icon-light');
-    iconD?.classList.toggle('hidden', next === 'light');
-    iconL?.classList.toggle('hidden', next === 'dark');
+    showToast('Tema único: modo claro.', 'info');
   });
 
   // Password Reset

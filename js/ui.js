@@ -3,30 +3,11 @@
    Sidebar, Toast, Modal, Theme Toggle, Page Loader
    ======================================================= */
 
-// ── Theme ──
-const THEME_KEY = 'os-theme';
-
-export function getTheme() {
-  return localStorage.getItem(THEME_KEY) || 'dark';
-}
-
-export function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem(THEME_KEY, theme);
-  const iconDark  = document.getElementById('theme-icon-dark');
-  const iconLight = document.getElementById('theme-icon-light');
-  if (iconDark)  iconDark.classList.toggle('hidden',  theme === 'light');
-  if (iconLight) iconLight.classList.toggle('hidden', theme === 'dark');
-}
-
-export function toggleTheme() {
-  const current = getTheme();
-  applyTheme(current === 'dark' ? 'light' : 'dark');
-}
-
-export function initTheme() {
-  applyTheme(getTheme());
-}
+// ── Theme (light mode only) ──
+export function getTheme()   { return 'light'; }
+export function applyTheme() { /* light only — sem alternância */ }
+export function toggleTheme(){ /* desativado */ }
+export function initTheme()  { document.documentElement.removeAttribute('data-theme'); }
 
 // ── Page Loader ──
 export function showLoader() {

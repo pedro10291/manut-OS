@@ -1,3 +1,4 @@
+import { STATUS } from './status.js';
 import { database } from "./firebase.js";
 import {
   ref,
@@ -246,7 +247,7 @@ function saveOS() {
 function renderPainel() {
   const tot = db.length;
   const open = db.filter(o => o.status === 'aberto').length;
-  const prog = db.filter(o => o.status === 'andamento').length;
+  const prog = db.filter(o => o.status === STATUS.ANDAMENTO).length;
   const done = db.filter(o => ['concluido', 'assinando', 'fechado'].includes(o.status)).length;
   
   document.getElementById('kpis').innerHTML = `

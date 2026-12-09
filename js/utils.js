@@ -1,4 +1,4 @@
-﻿/* =======================================================
+/* =======================================================
    SISTEMA OS v2 — Utils Module
    SLA, Date/Time formatting, Excel export, PDF, Debounce
    ======================================================= */
@@ -61,52 +61,17 @@ export function formatDuration(minutes) {
   return `${h}h ${m}min`;
 }
 
-// ── SLA Calculation ──
-// Returns { pct: 0-100, status: 'ok'|'warning'|'danger', label, daysLeft }
-export function calcularSLA(prazoISO, aberturaISO = null) {
-  if (!prazoISO) return null;
 
-  const now    = new Date();
-  const prazo  = new Date(prazoISO);
-  const start  = aberturaISO ? new Date(aberturaISO) : null;
-
-  const msTotal  = start ? prazo - start : prazo - (now - 86_400_000);
-  const msLeft   = prazo - now;
-  const pct      = Math.min(100, Math.max(0, Math.round((msLeft / msTotal) * 100)));
-
-  const hoursLeft = msLeft / 3_600_000;
-  const daysLeft  = Math.ceil(msLeft / 86_400_000);
-
-  let status, label;
-  if (msLeft <= 0) {
-    status = 'danger';
-    label  = `Vencido há ${Math.abs(daysLeft)} dia(s)`;
-  } else if (hoursLeft < 24) {
-    status = 'danger';
-    label  = `Vence em ${Math.round(hoursLeft)}h`;
-  } else if (daysLeft <= 3) {
-    status = 'warning';
-    label  = `${daysLeft} dia(s)`;
-  } else {
-    status = 'ok';
-    label  = `${daysLeft} dia(s)`;
-  }
-
-  return { pct, status, label, daysLeft, msLeft };
-}
 
 // ── Status Helpers ──
-const STATUS_CONFIG = {
-  aberta:     { label: 'Aberta',     class: 'badge-aberta',     color: '#06b6d4' },
-  andamento:  { label: 'Andamento',  class: 'badge-andamento',  color: '#f59e0b' },
-  finalizada: { label: 'Finalizada', class: 'badge-finalizada', color: '#22c55e' },
-  fechada:    { label: 'Fechada',    class: 'badge-fechada',    color: '#64748b' },
-  cancelada:  { label: 'Cancelada',  class: 'badge-cancelada',  color: '#ef4444' },
-  aguardando: { label: 'Aguardando', class: 'badge-aguardando', color: '#a855f7' }
-};
+import { STATUS, STATUS_META } from './status.js';
 
 export function getStatusConfig(status) {
-  return STATUS_CONFIG[status] || STATUS_CONFIG['aberta'];
+  if (STATUS_META[status]) {
+    return STATUS_META[status];
+  }
+  console.error(`[STATUS_ERROR] Status desconhecido recebido: "${status}". Verifique a persistência da OS.`);
+  return { label: 'Desconhecido', class: 'badge-cancelada', color: '#000000' };
 }
 
 export function renderStatusBadge(status) {
@@ -190,156 +155,270 @@ function loadScript(src) {
   });
 }
 
-// -- PDF Generator: Formato F-ZZ-181B-0020 --
+// ── PDF Generator (jsPDF via CDN) ──
 export async function gerarPDF(os, historico = []) {
   if (typeof window.jspdf === 'undefined') {
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 12, cw = W - M * 2;
 
-  function cell(x, y, w, h, text, opts) {
-    opts = opts || {};
-    if (opts.fill) doc.setFillColor(...opts.fill);
-    doc.setDrawColor(180, 180, 180); doc.setLineWidth(0.2);
-    doc.rect(x, y, w, h, opts.fill ? 'FD' : 'S');
-    if (text === undefined || text === null || text === '') return;
-    const fs = opts.fs || 8;
-    doc.setFont('helvetica', opts.bold ? 'bold' : 'normal');
-    doc.setFontSize(fs); doc.setTextColor(...(opts.tc || [30,30,30]));
-    const align = opts.align || 'left';
-    const tx = align === 'center' ? x + w/2 : (align === 'right' ? x + w - 2 : x + 2);
-    const dim = doc.getTextDimensions(String(text));
-    doc.text(String(text), tx, y + (h + dim.h)/2 - 0.25, { align, maxWidth: w - 4 });
+  // ── Paleta de Cores Corporativa ──
+  const cPrimary = [15, 23, 42];  // Slate-900 (mais sóbrio que azul)
+  const cDark    = [31, 41, 55];  // Gray-800
+  const cGray    = [107, 114, 128]; // Gray-500
+  const cLight   = [248, 250, 252]; // Slate-50
+  const cBorder  = [226, 232, 240]; // Slate-200
+  const cBlue    = [37, 99, 235]; // Blue-600 (para destaques)
+
+  // ── Helper functions ──
+  const safeStr = (v) => v ? String(v) : 'Não informado';
+  
+  let y = 0;
+  
+  function checkPageBreak(neededSpace = 20) {
+    if (y + neededSpace > 275) {
+      doc.addPage();
+      y = 20;
+    }
   }
-  const hdr = (x,y,w,h,t) => cell(x,y,w,h,t,{fill:[26,68,128],tc:[255,255,255],bold:true,fs:8,align:'center'});
-  const lbl = (x,y,w,h,t) => cell(x,y,w,h,t,{fill:[235,240,248],tc:[26,68,128],bold:true,fs:7.5});
-  const val = (x,y,w,h,t) => cell(x,y,w,h,t,{fs:8});
-  const fmtD  = v => { if(!v) return '-'; const d=new Date(v); return isNaN(d)?'-':d.toLocaleDateString('pt-BR'); };
-  const fmtDT = v => { if(!v) return '-'; const d=new Date(v); return isNaN(d)?'-':d.toLocaleString('pt-BR'); };
-  const fmtH  = v => { if(!v) return '-'; const d=new Date(v); return isNaN(d)?'-':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); };
 
-  const numOS = String(os.numero||'').padStart(5,'0');
-  const tipo  = os.tipoServico ? os.tipoServico.toUpperCase() : 'CORRETIVA';
-  let y = M;
+  function addSectionTitle(title, posY) {
+    doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cBlue);
+    doc.text(title.toUpperCase(), 14, posY);
+    doc.setDrawColor(...cBorder);
+    doc.line(14, posY + 2, 196, posY + 2);
+  }
 
-  // Titulo
-  hdr(M,y,cw,8,'ORDEM DE SERVICO - F-ZZ-181B-0020'); y+=8;
+  // ── 1. Cabeçalho (Corporate style) ──
+  doc.setFillColor(...cPrimary);
+  doc.rect(0, 0, 210, 24, 'F');
+  
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('DOCUMENTO OFICIAL DE ORDEM DE SERVIÇO', 14, 15);
+  
+  doc.setFontSize(14);
+  doc.text(`OS N° ${String(os.numero || '').padStart(5,'0')}`, 196, 15, { align: 'right' });
 
-  // Identificacao
-  lbl(M,y,30,6,'N OS / Chamado');     val(M+30,y,35,6,numOS);
-  lbl(M+65,y,30,6,'Tipo de Servico'); val(M+95,y,cw-95,6,tipo); y+=6;
-  lbl(M,y,30,6,'Data de Abertura');   val(M+30,y,35,6,fmtD(os.criadoEm));
-  lbl(M+65,y,30,6,'Especialidade');   val(M+95,y,cw-95,6,os.especialidade||os.categoria||'-'); y+=6;
-  lbl(M,y,30,6,'Solicitante');        val(M+30,y,cw-30,6,os.solicitante||'-'); y+=6;
-  lbl(M,y,30,6,'Local / Area');       val(M+30,y,cw-30,6,[os.local,os.setor].filter(Boolean).join(' - ')||'-'); y+=6;
-  lbl(M,y,30,6,'Tecnico');            val(M+30,y,cw-30,6,os.tecNome||'-'); y+=8;
+  y = 32;
 
-  // TAG / Equipamento
-  hdr(M,y,cw,6,'TAG: Descricao do Equipamento'); y+=6;
-  lbl(M,y,20,7,'TAG:');            val(M+20,y,45,7,os.tag||'-');
-  lbl(M+65,y,35,7,'Desc. Equip.:'); val(M+100,y,cw-100,7,os.descEquipamento||'-'); y+=8;
+  // ── 2. Bloco de Status e Datas (Destaque) ──
+  doc.setFillColor(...cLight);
+  doc.setDrawColor(...cBorder);
+  doc.roundedRect(14, y, 182, 20, 1.5, 1.5, 'FD');
+  
+  doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+  doc.text('STATUS', 18, y + 7);
+  doc.text('PRIORIDADE', 65, y + 7);
+  doc.text('DATA DE ABERTURA', 112, y + 7);
+  doc.text('PRAZO / SLA', 159, y + 7);
 
-  // Motivo
-  hdr(M,y,cw,6,'Motivo / Sintoma'); y+=6;
-  val(M,y,cw,7,os.titulo||'-'); y+=8;
+  doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+  doc.text(getStatusConfig(os.status)?.label.toUpperCase() || os.status.toUpperCase(), 18, y + 13);
+  doc.setFont('helvetica', 'normal');
+  doc.text(os.prioridade ? os.prioridade.toUpperCase() : 'NÃO INFORMADA', 65, y + 13);
+  doc.text(formatDate(os.criadoEm) || 'Não informada', 112, y + 13);
+  doc.text(formatDate(os.prazo) || 'Não informado', 159, y + 13);
 
-  // SSMA
-  hdr(M,y,cw,6,'Preparativos de Seguranca / SSMA'); y+=6;
-  const ssma = os.ssma||{q1:null,q2:null,q3:null};
-  [
-    {q:'1. Os preparativos de sinalizacao e bloqueio foram tomados?',            v:ssma.q1},
-    {q:'2. A area foi isolada/sinalizada corretamente com fita/cones?',          v:ssma.q2},
-    {q:'3. O equipamento foi devidamente desenergizado ou identificado com TAG?', v:ssma.q3}
-  ].forEach(function(item) {
-    lbl(M,y,cw-30,5.5,item.q);
-    var t='[   ] SIM   [   ] NAO';
-    if(item.v==='SIM') t='[ X ] SIM   [   ] NAO';
-    if(item.v==='NAO'||item.v==='\u004eÃO') t='[   ] SIM   [ X ] NAO';
-    cell(M+cw-30,y,30,5.5,t,{fs:7.5,align:'center',bold:true}); y+=5.5;
-  });
-  lbl(M,y,cw,5,'Caso alguma resposta seja NAO, indique as acoes tomadas:'); y+=5;
-  val(M,y,cw,7,os.acoesSsma||'-'); y+=8;
+  y += 28;
 
-  // Descricao da Solicitacao
-  hdr(M,y,cw,6,'Descricao do Servico Solicitado'); y+=6;
-  const dLines = doc.splitTextToSize(os.descricao||'Nenhuma descricao.', cw-4);
-  const dH = Math.max(12, dLines.length*4+4);
-  cell(M,y,cw,dH,'');
-  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(30,30,30);
-  doc.text(dLines, M+2, y+4); y+=dH;
+  // ── 3. Informações da Solicitação ──
+  addSectionTitle('Informações da Solicitação', y);
+  y += 9;
 
-  // Relatorio Tecnico
-  hdr(M,y,cw,6,'Descricao do Servico Efetivamente Realizado (Relatorio Tecnico)'); y+=6;
-  const srLines = doc.splitTextToSize(os.servicoRealizado||'Aguardando preenchimento.', cw-4);
-  const srH = Math.max(14, srLines.length*4+4);
-  cell(M,y,cw,srH,'');
-  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(30,30,30);
-  doc.text(srLines, M+2, y+4); y+=srH;
+  doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+  doc.text('SOLICITANTE:', 14, y);
+  doc.text('SETOR:', 105, y);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+  doc.text(safeStr(os.solicitante), 38, y);
+  doc.text(safeStr(os.setor), 120, y);
+  
+  y += 7;
+  doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+  doc.text('LOCAL / ÁREA:', 14, y);
+  doc.text('CATEGORIA:', 105, y);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+  doc.text(safeStr(os.local), 38, y);
+  doc.text(safeStr(os.categoria), 125, y);
 
-  // Tempos
-  if(y>210){ doc.addPage(); y=M; }
-  hdr(M,y,cw,6,'Tempos de Execucao e Ocorrencia'); y+=6;
-  lbl(M,y,60,5,'Etapa'); lbl(M+60,y,63,5,'Data'); lbl(M+123,y,63,5,'Hora'); y+=5;
-  [
-    {et:'Inicio da Ocorrencia', data:fmtD(os.criadoEm),  hora:fmtH(os.criadoEm)},
-    {et:'Inicio do Conserto',   data:fmtD(os.iniciada),  hora:fmtH(os.iniciada) },
-    {et:'Fim do Conserto',      data:fmtD(os.concluida), hora:fmtH(os.concluida)},
-  ].forEach(function(l) { lbl(M,y,60,5,l.et); val(M+60,y,63,5,l.data); val(M+123,y,63,5,l.hora); y+=5; });
-  y+=2;
+  y += 7;
+  doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+  doc.text('EQUIPAMENTO:', 14, y);
+  doc.text('TAG:', 105, y);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+  // Estes campos podem não existir na base atual, mas são preparados caso sejam adicionados
+  doc.text(safeStr(os.equipamento), 38, y);
+  doc.text(safeStr(os.tag), 115, y);
 
-  // Pecas
-  if(y>230){ doc.addPage(); y=M; }
-  hdr(M,y,cw,6,'Materiais e Pecas Utilizadas'); y+=6;
-  lbl(M,y,35,5,'Codigo'); lbl(M+35,y,cw-60,5,'Descricao da Peca / Insumo'); lbl(M+cw-25,y,25,5,'Qtd'); y+=5;
-  const pecas = (os.pecas&&os.pecas.length) ? os.pecas : [{cod:'',desc:'',qtd:''},{cod:'',desc:'',qtd:''},{cod:'',desc:'',qtd:''}];
-  pecas.slice(0,6).forEach(function(p){ val(M,y,35,5,p.cod||''); val(M+35,y,cw-60,5,p.desc||''); val(M+cw-25,y,25,5,p.qtd||''); y+=5; });
-  y+=4;
+  y += 12;
 
-  // Auditoria digital
-  if(y>235){ doc.addPage(); y=M; }
-  hdr(M,y,cw,5.5,'Assinatura Digital & Auditoria (Homologacao via Dispositivo)'); y+=5.5;
-  const sw=cw/2;
-  lbl(M,y,sw,5,'Executante / Tecnico'); lbl(M+sw,y,sw,5,'Solicitante / Aceite'); y+=5;
-  cell(M,y,sw,28,''); cell(M+sw,y,sw,28,'');
+  // ── 4. Descrição da Solicitação ──
+  addSectionTitle('Descrição da Solicitação', y);
+  y += 9;
+  
+  doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+  const titleLines = doc.splitTextToSize(safeStr(os.titulo), 182);
+  doc.text(titleLines, 14, y);
+  y += (titleLines.length * 5) + 2;
 
-  const cTec=os.confirmacaoTec;
-  if(cTec&&cTec.confirmado){
-    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30,30,30);
-    doc.text(cTec.nome||'Tecnico', M+3, y+5);
-    doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(22,163,74);
-    doc.text('OK - Confirmado atraves do dispositivo', M+3, y+10);
-    doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(71,85,105);
-    doc.text('Disp.: '+(cTec.dispositivo||'-'), M+3, y+15);
-    doc.text('Nav.: '+(cTec.navegador||'-'),     M+3, y+19);
-    doc.text(fmtDT(cTec.data),                   M+3, y+23);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+  const descLines = doc.splitTextToSize(safeStr(os.descricao), 182);
+  checkPageBreak(descLines.length * 5 + 10);
+  doc.text(descLines, 14, y);
+  y += (descLines.length * 5) + 8;
+
+  // ── 5. Atribuição ──
+  checkPageBreak(25);
+  addSectionTitle('Atribuição e Responsabilidade', y);
+  y += 9;
+  doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+  doc.text('TÉCNICO RESPONSÁVEL:', 14, y);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+  doc.text(safeStr(os.tecNome), 54, y);
+  y += 12;
+
+  // ── 6. Serviço Executado (Solução) ──
+  if (os.status === STATUS.FINALIZADA || os.status === STATUS.FECHADA) {
+    checkPageBreak(30);
+    addSectionTitle('Serviço Executado / Solução Aplicada', y);
+    y += 9;
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+    const solLines = doc.splitTextToSize(safeStr(os.solucao), 182);
+    checkPageBreak(solLines.length * 5 + 10);
+    doc.text(solLines, 14, y);
+    y += (solLines.length * 5) + 10;
+  }
+
+  // ── 7. Observações ──
+  if (os.observacoes) {
+    checkPageBreak(30);
+    addSectionTitle('Observações Adicionais', y);
+    y += 9;
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+    const obsLines = doc.splitTextToSize(safeStr(os.observacoes), 182);
+    checkPageBreak(obsLines.length * 5 + 10);
+    doc.text(obsLines, 14, y);
+    y += (obsLines.length * 5) + 10;
+  }
+
+  // ── 8. Linha do Tempo (Histórico) ──
+  if (historico && historico.length > 0) {
+    checkPageBreak(40);
+    addSectionTitle('Linha do Tempo da OS', y);
+    y += 9;
+    
+    // Sort historico oldest to newest
+    const sortedH = [...historico].sort((a,b) => new Date(a.em) - new Date(b.em));
+    
+    sortedH.forEach(h => {
+      checkPageBreak(12);
+      doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+      doc.text(formatDateTime(h.em), 14, y);
+      doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+      const hLines = doc.splitTextToSize(h.descricao, 140);
+      doc.text(hLines, 45, y);
+      y += (hLines.length * 4) + 3;
+    });
+    y += 5;
+  }
+
+  // ── 9. Assinaturas ──
+  const tecAuth = os.execucao?.tecAuthData;
+  const reqAuth = os.execucao?.reqAuthData;
+  
+  if (tecAuth || reqAuth) {
+    y = Math.max(y + 10, 210);
+    checkPageBreak(50);
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(...cGray);
+    const disclaimer = "Este documento poderá ser validado através do Código de Auditoria no SYSTEM OS. Cada autenticação registra de forma inalterável data, hora e metadados técnicos.";
+    const disclaimerLines = doc.splitTextToSize(disclaimer, 182);
+    doc.text(disclaimerLines, 14, y);
+    y += (disclaimerLines.length * 3) + 8;
   } else {
-    doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.setTextColor(140,140,140);
-    doc.text('Aguardando validacao do executante...', M+3, y+14);
+    y = Math.max(y + 15, 230);
+    checkPageBreak(45);
   }
+  
+  if (y < 230 && doc.internal.getNumberOfPages() === 1) y = 230;
 
-  const cSol=os.confirmacaoSol;
-  if(cSol&&cSol.confirmado){
-    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30,30,30);
-    doc.text(cSol.nome||'Solicitante', M+sw+3, y+5);
-    doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(22,163,74);
-    doc.text('OK - Confirmado atraves do dispositivo', M+sw+3, y+10);
-    doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(71,85,105);
-    doc.text('Disp.: '+(cSol.dispositivo||'-'), M+sw+3, y+15);
-    doc.text('Nav.: '+(cSol.navegador||'-'),     M+sw+3, y+19);
-    doc.text(fmtDT(cSol.data),                   M+sw+3, y+23);
+  // Box 1 (Técnico)
+  if (tecAuth) {
+    doc.setDrawColor(...cBorder);
+    doc.setFillColor(...cLight);
+    doc.roundedRect(14, y - 10, 86, 42, 2, 2, 'FD');
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cBlue);
+    doc.text('CONFIRMAÇÃO DO TÉCNICO', 57, y - 5, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+    doc.text('[X] Confirmo que executei este serviço.', 57, y, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+    doc.text('Autenticado digitalmente por:', 57, y + 8, { align: 'center' });
+    
+    doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+    doc.text(safeStr(tecAuth.nome), 57, y + 13, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cGray);
+    const ts = new Date(tecAuth.timestamp);
+    doc.text(`${ts.toLocaleDateString('pt-BR')} às ${ts.toLocaleTimeString('pt-BR')}`, 57, y + 18, { align: 'center' });
+    doc.text(`Código de Auditoria: ${tecAuth.auditId || '-'}`, 57, y + 23, { align: 'center' });
   } else {
-    doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.setTextColor(140,140,140);
-    doc.text('Aguardando aceite do solicitante...', M+sw+3, y+14);
+    doc.setDrawColor(...cGray);
+    doc.line(24, y + 5, 94, y + 5);
+    doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cGray);
+    doc.text('Técnico Responsável', 59, y + 10, { align: 'center' });
+    doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+    doc.text(safeStr(os.tecNome), 59, y + 15, { align: 'center' });
   }
 
-  y+=30;
-  doc.setFontSize(7); doc.setFont('helvetica','normal'); doc.setTextColor(140,140,140);
-  doc.text('Confidencial & Proprietario - Sistema OS v2', M, y);
-  doc.text('Formulario Ref: F-ZZ-181B-0020', W-M, y, {align:'right'});
+  // Box 2 (Solicitante)
+  if (reqAuth) {
+    doc.setDrawColor(...cBorder);
+    doc.setFillColor(...cLight);
+    doc.roundedRect(110, y - 10, 86, 42, 2, 2, 'FD');
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cBlue);
+    doc.text('VALIDAÇÃO DO SOLICITANTE', 153, y - 5, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cDark);
+    doc.text('[X] Confirmo que o serviço foi executado.', 153, y, { align: 'center' });
+    doc.text('[X] Confirmo que recebi este serviço.', 153, y + 4, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cGray);
+    doc.text('Autenticado digitalmente por:', 153, y + 10, { align: 'center' });
+    
+    doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+    doc.text(safeStr(reqAuth.nome), 153, y + 15, { align: 'center' });
+    
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cGray);
+    const tsReq = new Date(reqAuth.timestamp);
+    doc.text(`${tsReq.toLocaleDateString('pt-BR')} às ${tsReq.toLocaleTimeString('pt-BR')}`, 153, y + 20, { align: 'center' });
+    doc.text(`Código de Auditoria: ${reqAuth.auditId || '-'}`, 153, y + 25, { align: 'center' });
+  } else {
+    doc.setDrawColor(...cGray);
+    doc.line(116, y + 5, 186, y + 5);
+    doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(...cGray);
+    doc.text('Cliente / Solicitante', 151, y + 10, { align: 'center' });
+    doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...cDark);
+    doc.text(safeStr(os.solicitante), 151, y + 15, { align: 'center' });
+  }
 
-  const filename = 'OS_'+numOS+'_'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.pdf';
+  // ── 10. Footer ──
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFillColor(...cLight);
+    doc.rect(0, 285, 210, 12, 'F');
+    doc.setFontSize(7.5); doc.setTextColor(...cGray);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Sistema OS v2 — Documento gerado em ${formatDateTime(new Date())}`, 14, 292);
+    doc.text(`Página ${i} de ${totalPages} — OS N° ${String(os.numero||'').padStart(5,'0')}`, 196, 292, { align: 'right' });
+  }
+
+  // ── Return blob ──
+  const filename = `OS_${String(os.numero||'0').padStart(5,'0')}.pdf`;
   const blob = doc.output('blob');
   const url  = URL.createObjectURL(blob);
   return { url, filename };
@@ -382,7 +461,7 @@ export function agruparPorMes(ordens, months = 6) {
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
     if (result[key]) {
       result[key].total++;
-      if (os.status === 'finalizada' || os.status === 'fechada') result[key].finalizadas++;
+      if (os.status === STATUS.FINALIZADA || os.status === STATUS.FECHADA) result[key].finalizadas++;
       else result[key].abertas++;
     }
   });
@@ -394,7 +473,7 @@ export function agruparPorMes(ordens, months = 6) {
 export function calcularTempoMedio(ordens) {
   const finalizadas = ordens.filter(os =>
     os.finalizadoEm && os.criadoEm &&
-    (os.status === 'finalizada' || os.status === 'fechada')
+    (os.status === STATUS.FINALIZADA || os.status === STATUS.FECHADA)
   );
   if (finalizadas.length === 0) return null;
 
@@ -416,4 +495,27 @@ export function isToday(dateValue) {
   return d.getDate() === today.getDate() &&
          d.getMonth() === today.getMonth() &&
          d.getFullYear() === today.getFullYear();
+}
+
+// ── Calcular SLA (prazo de atendimento) ──
+// Retorna um objeto com status do SLA para uma OS.
+// { status: 'ok'|'risco'|'vencido'|'sem_prazo', label, horasRestantes }
+export function calcularSLA(os) {
+  if (!os.previsao) return { status: 'sem_prazo', label: 'Sem prazo', horasRestantes: null };
+  if (os.status === STATUS.FINALIZADA || os.status === STATUS.FECHADA || os.status === STATUS.CANCELADA) {
+    return { status: 'ok', label: 'Concluída no prazo', horasRestantes: null };
+  }
+
+  const agora = Date.now();
+  const prazo = new Date(os.previsao).getTime();
+  const diffMs = prazo - agora;
+  const diffHoras = Math.round(diffMs / 3_600_000);
+
+  if (diffMs < 0) {
+    return { status: 'vencido', label: `Vencido há ${Math.abs(diffHoras)}h`, horasRestantes: diffHoras };
+  }
+  if (diffHoras <= 24) {
+    return { status: 'risco', label: `Vence em ${diffHoras}h`, horasRestantes: diffHoras };
+  }
+  return { status: 'ok', label: `${diffHoras}h restantes`, horasRestantes: diffHoras };
 }

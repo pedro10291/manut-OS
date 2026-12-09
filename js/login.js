@@ -19,7 +19,7 @@ const iconDark  = document.getElementById('icon-dark');
 const iconLight = document.getElementById('icon-light');
 
 function updateThemeIcons() {
-  const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+  const theme = document.documentElement.getAttribute('data-theme') || 'light';
   iconDark?.classList.toggle('hidden',  theme === 'light');
   iconLight?.classList.toggle('hidden', theme === 'dark');
 }

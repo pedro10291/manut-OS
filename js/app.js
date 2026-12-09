@@ -1,3 +1,4 @@
+import { STATUS } from './status.js';
 import { database } from "./firebase.js";
 import {
   ref,
@@ -403,7 +404,7 @@ async function fecharOperacaoTecnico(id) {
       if (!verificarPinTecnico(os.tec)) return;
 
       os.iniciada = new Date().toISOString().slice(0, 16); // Salva data/hora local atual
-      os.status = 'andamento';
+      os.status = STATUS.ANDAMENTO;
       if(!os.historico) os.historico = [];
       os.historico.push({ data: new Date().toISOString(), evento: "Serviço Iniciado pelo Técnico (PIN verificado)", usuario: os.tecnico.nome });
       
@@ -414,7 +415,7 @@ async function fecharOperacaoTecnico(id) {
   }
 
   // ETAPA 2: Se o técnico está finalizando o conserto (Exige validações de preenchimento)
-  if (papelAtual === 'tecnico' && os.status === 'andamento') {
+  if (papelAtual === 'tecnico' && os.status === STATUS.ANDAMENTO) {
       const servico = document.getElementById('tec-servico')?.value.trim() || '';
       if (!servico) { alert("⚠️ Erro: Você precisa descrever o Serviço Realizado no Relatório Técnico antes de finalizar."); return; }
       if (!ssmaRespostas.q1 || !ssmaRespostas.q2 || !ssmaRespostas.q3) { alert("⚠️ Erro: Responda as perguntas de SSMA/Segurança antes de finalizar."); return; }
@@ -485,7 +486,7 @@ const isDisabled = isSol || (papelAtual === 'tecnico' && (o.status === 'aberto' 
   let btnCor = "#16a34a";
   if (papelAtual === 'tecnico') {
       if (o.status === 'aberto' || !o.status) { btnTexto = "🚀 Iniciar Serviço"; btnCor = "#2563eb"; }
-      else if (o.status === 'andamento') { btnTexto = "🏁 Finalizar Serviço"; btnCor = "#ea580c"; }
+      else if (o.status === STATUS.ANDAMENTO) { btnTexto = "🏁 Finalizar Serviço"; btnCor = "#ea580c"; }
       else { btnTexto = "🔒 Serviço Finalizado"; btnCor = "#64748b"; }
   } else if (isSol) {
       if (o.status === 'fechado') { btnTexto = "🔒 OS Homologada & Fechada"; btnCor = "#64748b"; }
@@ -584,7 +585,7 @@ const isDisabled = isSol || (papelAtual === 'tecnico' && (o.status === 'aberto' 
 function renderPainel() {
   const tot = db.length;
   const open = db.filter(o => o.status === 'aberto').length;
-  const prog = db.filter(o => o.status === 'andamento').length;
+  const prog = db.filter(o => o.status === STATUS.ANDAMENTO).length;
   const done = db.filter(o => ['concluido', 'assinando', 'fechado'].includes(o.status)).length;
   
   document.getElementById('kpis').innerHTML = `

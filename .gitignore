@@ -1,0 +1,7 @@
+# Dependências e rascunhos locais
+node_modules/
+temp_xlsx/
+brain/
+# Planilhas da empresa (dados internos, não publicar)
+knowledge/
+*.xlsx

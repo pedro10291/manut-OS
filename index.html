@@ -11,8 +11,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Inter', system-ui, sans-serif;
-      background: #0b1120;
-      color: #f1f5f9;
+      background: #f4f7fb;
+      color: #0e1929;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -49,9 +49,9 @@
     import { ref, get } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
     // Restore theme before anything renders
-    const savedTheme = localStorage.getItem('os-theme') || 'dark';
+    const savedTheme = localStorage.getItem('os-theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
-    document.body.style.background = savedTheme === 'light' ? '#f0f4f8' : '#0b1120';
+    document.body.style.background = savedTheme === 'dark' ? '#060b14' : '#f4f7fb';
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       unsubscribe();
