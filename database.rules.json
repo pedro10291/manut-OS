@@ -6,24 +6,57 @@
         ".write": "auth != null"
       }
     },
+    "empresas": {
+      "$empresaId": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'"
+      }
+    },
     "usuarios": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'",
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || !data.exists())",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('role').val() === 'admin')",
-        ".write": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('role').val() === 'admin')"
+        ".write": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('role').val() === 'admin')",
+        "role": {
+          ".validate": "root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || (data.exists() && newData.val() === data.val()) || (!data.exists() && (!root.child('usuarios').exists() || newData.val() === 'usuario' || (newData.parent().child('conviteToken').isString() && root.child('convites').child(newData.parent().child('conviteToken').val()).child('role').val() === newData.val() && root.child('convites').child(newData.parent().child('conviteToken').val()).child('usado').val() !== true)))"
+        }
       }
     },
     "tecnicos": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'"
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('role').val() === 'admin')"
+      }
     },
     "ordensServico": {
-      ".read": "auth != null",
-      ".write": "auth != null"
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || root.child('usuarios').child(auth.uid).child('role').val() === 'usuario' || (query.orderByChild == 'tecUid' && query.equalTo == auth.uid))",
+      ".indexOn": [
+        "tecUid"
+      ],
+      "$osId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || data.child('tecUid').val() === auth.uid || (!data.exists() && newData.child('solicitanteUid').val() === auth.uid) || data.child('solicitanteUid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['titulo'])",
+        "status": {
+          ".validate": "newData.val() === 'aberta' || newData.val() === 'atribuida' || newData.val() === 'andamento' || newData.val() === 'aguardando_assinatura' || newData.val() === 'finalizada' || newData.val() === 'concluida' || newData.val() === 'fechada' || (newData.val() === 'cancelada' && root.child('usuarios').child(auth.uid).child('role').val() === 'admin')"
+        },
+        "tecUid": {
+          ".validate": "root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || !data.exists()"
+        },
+        "solicitanteUid": {
+          ".validate": "root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || !data.exists()"
+        }
+      }
     },
     "historico": {
       ".read": "auth != null",
       ".write": "auth != null"
+    },
+    "timeline": {
+      ".read": "auth != null",
+      "$osId": {
+        ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || root.child('ordensServico').child($osId).child('tecUid').val() === auth.uid || root.child('ordensServico').child($osId).child('solicitanteUid').val() === auth.uid || !root.child('ordensServico').child($osId).exists())"
+      }
     },
     "categorias": {
       ".read": "auth != null",
@@ -44,22 +77,22 @@
         ".write": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'",
         "usado": {
           ".write": "auth != null"
+        },
+        "utilizacoes": {
+          ".write": "auth != null"
         }
       }
     },
-    "pins": {
-      "$token": {
-        ".read": true,
-        ".write": "auth != null",
-        "confirmado": {
-          ".write": "root.child('pins').child($token).exists() && !root.child('pins').child($token).child('confirmado').val()"
-        },
-        "confirmacaoData": {
-          ".write": "root.child('pins').child($token).exists() && !root.child('pins').child($token).child('confirmado').val()"
-        },
-        "userAgent": {
-          ".write": "root.child('pins').child($token).exists() && !root.child('pins').child($token).child('confirmado').val()"
-        }
+    "auditoria": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'",
+      "$auditId": {
+        ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('role').val() === 'admin' || !data.exists())"
+      }
+    },
+    "observabilidade": {
+      "logs": {
+        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "auth != null"
       }
     }
   }

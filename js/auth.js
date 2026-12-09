@@ -51,12 +51,15 @@ export async function recuperarSenha(email) {
 }
 
 // ── Public: Create invite ──
-export async function criarConvite({ nome, role, email, tecId = null }) {
+export async function criarConvite({ nome, role, email, tecId = null, tipo = 'individual', limite = 1 }) {
   const token = crypto.randomUUID().replace(/-/g, '');
   await set(ref(database, `convites/${token}`), {
     nome, role, email: email || null, tecId,
     usado: false, criadoEm: new Date().toISOString(),
-    criadoPor: currentUser?.uid || null
+    criadoPor: currentUser?.uid || null,
+    tipo,
+    limite,
+    utilizacoes: 0
   });
   return token;
 }
@@ -71,21 +74,38 @@ export async function buscarConvite(token) {
 export async function finalizarCadastro(token, email, senha) {
   const convite = await buscarConvite(token);
   if (!convite)       throw new Error('Convite inválido ou expirado.');
-  if (convite.usado)  throw new Error('Este convite já foi utilizado.');
+  if (convite.usado)  throw new Error('Este convite já foi utilizado ou atingiu o limite.');
 
   const cred = await createUserWithEmailAndPassword(auth, email, senha);
   const uid = cred.user.uid;
 
   await set(ref(database, `usuarios/${uid}`), {
-    nome: convite.nome,
+    nome: convite.nome || 'Novo Usuário',
     role: convite.role,
-    tecId: convite.tecId || null,
     email,
     ativo: true,
     criadoEm: new Date().toISOString(),
     conviteToken: token
   });
-  await set(ref(database, `convites/${token}/usado`), true);
+
+  // Se for técnico, garante que a tabela de técnicos use o UID como chave primária
+  if (convite.role === 'tecnico') {
+    await set(ref(database, `tecnicos/${uid}`), {
+      nome: convite.nome || 'Novo Técnico',
+      email,
+      uid,
+      ativo: true
+    });
+  }
+  
+  const currentUtils = convite.utilizacoes || 0;
+  const newUtils = currentUtils + 1;
+  const lim = convite.limite || 1;
+  const isUsed = newUtils >= lim;
+
+  await set(ref(database, `convites/${token}/utilizacoes`), newUtils);
+  await set(ref(database, `convites/${token}/usado`), isUsed);
+
   return cred.user;
 }
 
@@ -97,21 +117,33 @@ async function carregarPerfil(uid) {
 
 // ── Auto-create first admin ──
 async function verificarPrimeiroAdmin(user) {
-  const snap = await get(ref(database, 'usuarios'));
-  const total = snap.exists() ? Object.keys(snap.val()).length : 0;
-  if (total > 0) return null;
+  try {
+    const snap = await get(ref(database, 'usuarios'));
+    const total = snap.exists() ? Object.keys(snap.val()).length : 0;
+    if (total > 0) return null;
+  } catch (error) {
+    // Se não tem permissão para ler 'usuarios', significa que o banco está protegido
+    // e o usuário atual não é admin (e portanto não pode ser o primeiro usuário).
+    console.warn('verificarPrimeiroAdmin negado pelas regras de segurança:', error.message);
+    return null;
+  }
 
   const perfil = {
     nome: user.email.split('@')[0],
     role: 'admin',
-    tecId: null,
     email: user.email,
     ativo: true,
     criadoEm: new Date().toISOString(),
     criadoAutomaticamente: true
   };
-  await set(ref(database, `usuarios/${user.uid}`), perfil);
-  return perfil;
+
+  try {
+    await set(ref(database, `usuarios/${user.uid}`), perfil);
+    return perfil;
+  } catch (error) {
+    console.error('Erro ao criar primeiro admin:', error);
+    return null;
+  }
 }
 
 // ── Inactivity control ──

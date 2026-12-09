@@ -1,0 +1,440 @@
+/* css/execution.css - Execution Mode for Technicians */
+
+:root {
+  --exec-bg: #F9FAFB;
+  --exec-card-bg: #FFFFFF;
+  --exec-primary: #3B82F6;
+  --exec-primary-hover: #2563EB;
+  --exec-text-main: #111827;
+  --exec-text-sub: #6B7280;
+  --exec-border: #E5E7EB;
+  --exec-success: #10B981;
+  --exec-danger: #EF4444;
+  --exec-radius: 16px;
+  --exec-btn-height: 56px;
+}
+
+#drawer-execution {
+  background-color: var(--exec-bg);
+  /* Full screen cover on mobile */
+  width: 100vw;
+  max-width: 600px; /* Tablet constraint */
+  right: 0;
+  border-radius: 24px 0 0 24px;
+}
+
+@media (max-width: 600px) {
+  #drawer-execution {
+    border-radius: 0;
+    max-width: 100vw;
+  }
+}
+
+/* Header & Progress */
+.exec-header {
+  padding: 24px 20px 16px;
+  background: var(--exec-card-bg);
+  border-bottom: 1px solid var(--exec-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.exec-header-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--exec-text-main);
+  margin-bottom: 4px;
+}
+
+.exec-header-sub {
+  font-size: 14px;
+  color: var(--exec-text-sub);
+}
+
+.exec-progress-container {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.exec-progress-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--exec-text-sub);
+  white-space: nowrap;
+}
+
+.exec-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--exec-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.exec-progress-fill {
+  height: 100%;
+  background: var(--exec-primary);
+  border-radius: 4px;
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Body & Steps */
+.exec-body {
+  padding: 20px;
+  padding-bottom: 120px; /* Space for footer */
+  overflow-y: auto;
+  height: calc(100vh - 150px);
+}
+
+.exec-step {
+  display: none;
+  animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.exec-step.active {
+  display: block;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Cards & Summary */
+.exec-card {
+  background: var(--exec-card-bg);
+  border-radius: var(--exec-radius);
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  margin-bottom: 16px;
+  border: 1px solid var(--exec-border);
+}
+
+.exec-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--exec-border);
+}
+.exec-summary-item:last-child {
+  border-bottom: none;
+}
+.exec-summary-icon {
+  font-size: 20px;
+}
+.exec-summary-content {
+  display: flex;
+  flex-direction: column;
+}
+.exec-summary-label {
+  font-size: 12px;
+  color: var(--exec-text-sub);
+}
+.exec-summary-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--exec-text-main);
+}
+
+/* Question blocks */
+.exec-question {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--exec-text-main);
+  margin-bottom: 12px;
+}
+
+.exec-question-sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--exec-text-sub);
+  margin-bottom: 8px;
+  margin-top: 16px;
+}
+
+.exec-question-sub:first-child {
+  margin-top: 0;
+}
+
+/* Checklist Compact Styling */
+.exec-checklist-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exec-checklist-item {
+  display: flex;
+  flex-direction: column;
+  background: var(--exec-bg);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--exec-border);
+}
+
+.exec-checklist-item .exec-question-sub {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: var(--exec-text-main);
+}
+
+.exec-checklist-item .exec-segmented {
+  margin-bottom: 0;
+}
+
+.exec-checklist-item .exec-segmented-btn {
+  height: 40px; /* Tighter buttons for checklist */
+  font-size: 14px;
+}
+
+/* Segmented Controls (Yes/No Big Buttons) */
+.exec-segmented {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.exec-segmented label {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+
+.exec-segmented input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.exec-segmented-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--exec-btn-height);
+  border-radius: 12px;
+  border: 2px solid var(--exec-border);
+  background: var(--exec-card-bg);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--exec-text-main);
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.exec-segmented input:checked + .exec-segmented-btn.opt-yes {
+  border-color: var(--exec-success);
+  background: #ECFDF5;
+  color: #065F46;
+}
+
+.exec-segmented input:checked + .exec-segmented-btn.opt-no {
+  border-color: var(--exec-danger);
+  background: #FEF2F2;
+  color: #991B1B;
+}
+
+/* Dynamic Fields */
+.exec-hidden-field {
+  display: none;
+  margin-bottom: 24px;
+  animation: fadeInDown 0.3s ease forwards;
+}
+
+.exec-hidden-field.visible {
+  display: block;
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.exec-input, .exec-textarea {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--exec-border);
+  font-size: 16px;
+  font-family: inherit;
+  background: #F3F4F6;
+  box-sizing: border-box;
+}
+
+.exec-input:focus, .exec-textarea:focus {
+  outline: none;
+  border-color: var(--exec-primary);
+  background: #fff;
+}
+
+/* Footer & Navigation */
+.exec-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20px;
+  background: var(--exec-card-bg);
+  border-top: 1px solid var(--exec-border);
+  display: flex;
+  gap: 12px;
+  z-index: 10;
+}
+
+.exec-btn {
+  height: var(--exec-btn-height);
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.2s;
+}
+.exec-btn:active {
+  transform: scale(0.98);
+}
+.exec-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.exec-btn-primary {
+  flex: 1;
+  background: var(--exec-primary);
+  color: white;
+  box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3);
+}
+
+.exec-btn-secondary {
+  width: var(--exec-btn-height);
+  background: #F3F4F6;
+  color: var(--exec-text-main);
+}
+
+/* Materials List */
+.exec-material-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.exec-material-row input:first-child {
+  flex: 3;
+}
+.exec-material-row input:last-child {
+  flex: 1;
+  text-align: center;
+}
+.exec-btn-add {
+  background: #E0E7FF;
+  color: #3730A3;
+  width: 100%;
+  border-radius: 8px;
+  height: 40px;
+  font-weight: 600;
+  border: none;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+/* Digital Receipt Block */
+.exec-receipt {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 16px;
+}
+
+.exec-receipt-title {
+  color: #166534;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exec-stopwatch-hero {
+  background: #EFF6FF;
+  border: 2px solid #BFDBFE;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  margin: 16px 20px 0;
+  box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1);
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 36px;
+  font-weight: 800;
+  color: #1D4ED8;
+  letter-spacing: 2px;
+}
+
+.exec-stopwatch-hero::before {
+  content: 'Tempo de Atendimento';
+  display: block;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3B82F6;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+/* Etapas e Indicadores */
+.exec-step-indicator {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--exec-primary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.exec-step-container {
+  display: block;
+}
+
+.exec-step-container.hidden {
+  display: none !important;
+}
+
+/* Modo Consulta (Técnico ou Geral) */
+.exec-mode-consulta .exec-step-container {
+  display: block !important;
+  margin-bottom: 32px;
+}
+.exec-mode-consulta .exec-step-indicator {
+  display: none !important;
+}
+.exec-mode-consulta .exec-btn:not(#exec-btn-sign):not(#req-btn-sign) {
+  display: none !important;
+}
+.exec-mode-consulta #exec-start-container {
+  display: none !important;
+}
+
+/* Modo Consulta Específico Solicitante */
+.exec-mode-solicitante .hide-on-solicitante,
+.exec-mode-solicitante #exec-checklist-container,
+.exec-mode-solicitante .exec-step-indicator,
+.exec-mode-solicitante #exec-stopwatch-container,
+.exec-mode-solicitante #exec-encerramento-container,
+.exec-mode-solicitante #exec-tec-receipt-container,
+.exec-mode-solicitante #exec-banner-finished {
+  display: none !important;
+}
+
+.exec-mode-solicitante #exec-step-1 .exec-card {
+  margin-bottom: 16px;
+}
