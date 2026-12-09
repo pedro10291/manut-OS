@@ -71,13 +71,13 @@ export const RequesterView = {
       const auth = vm.audit.reqAuthData;
       html += `
         <div id="exec-banner-completed" style="margin-top: 24px; padding: 20px; background-color: var(--primary-light); color: var(--primary-dark); border-radius: 12px; text-align: center; border: 1px solid var(--primary);">
-          <h3 style="margin-bottom: 8px;">🔒 OS Concluída</h3>
+          <h3 style="margin-bottom: 8px;">OS concluída</h3>
           <p>Serviço validado e finalizado permanentemente.</p>
         </div>
         
-        <div style="margin-top: 24px; border-top: 2px dashed var(--exec-border); padding-top: 24px; margin-bottom: 40px;">
+        <div style="margin-top: 24px; border-top: 1px solid var(--exec-border); padding-top: 24px; margin-bottom: 40px;">
           <div class="exec-receipt">
-            <div class="exec-receipt-title">✔️ Validação do Solicitante</div>
+            <div class="exec-receipt-title"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" width="16" height="16" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Validação do solicitante</div>
             
             <label class="checkbox-container" style="display: flex; align-items: center; gap: 12px; margin: 16px 0; background: rgba(255,255,255,0.7); padding: 16px; border-radius: 8px; border: 1px solid #BBF7D0;">
               <input type="checkbox" checked disabled style="width: 24px; height: 24px;">
@@ -96,9 +96,9 @@ export const RequesterView = {
       `;
     } else if (vm.permissions.canSign) {
       html += `
-        <div style="margin-top: 24px; border-top: 2px dashed var(--exec-border); padding-top: 24px; margin-bottom: 40px;">
+        <div style="margin-top: 24px; border-top: 1px solid var(--exec-border); padding-top: 24px; margin-bottom: 40px;">
           <div class="exec-receipt">
-            <div class="exec-receipt-title">✔️ Validação do Solicitante</div>
+            <div class="exec-receipt-title"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" width="16" height="16" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Validação do solicitante</div>
             
             <label class="checkbox-container" style="display: flex; align-items: center; gap: 12px; margin: 16px 0; background: rgba(255,255,255,0.7); padding: 16px; border-radius: 8px; border: 1px solid #BBF7D0; cursor: pointer;">
               <input type="checkbox" id="req-chk-validate" style="width: 24px; height: 24px; cursor: pointer;">

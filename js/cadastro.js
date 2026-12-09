@@ -22,12 +22,12 @@ async function init() {
   }
   const convite = await buscarConvite(token);
   if (!convite) {
-    perfilEl.textContent = '⚠️ Convite não encontrado.';
+    perfilEl.textContent = 'Convite não encontrado.';
     form.style.display = 'none';
     return;
   }
   if (convite.usado) {
-    perfilEl.textContent = '⚠️ Este convite já foi utilizado.';
+    perfilEl.textContent = 'Este convite já foi utilizado.';
     form.style.display = 'none';
     return;
   }
@@ -49,7 +49,7 @@ form.addEventListener('submit', async (e) => {
   btn.textContent = 'Criando...';
   try {
     await finalizarCadastro(token, email, senha);
-    mostrarMsg('✔ Acesso criado com sucesso! Redirecionando para o login...', 'ok');
+    mostrarMsg('Acesso criado. Redirecionando para o login…', 'ok');
     setTimeout(() => { window.location.href = 'index.html'; }, 1800);
   } catch (err) {
     mostrarMsg(err.message?.includes('email-already') ? 'Este e-mail já está em uso.' : 'Não foi possível criar o acesso: ' + err.message, 'erro');
