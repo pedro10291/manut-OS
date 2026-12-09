@@ -250,8 +250,7 @@ function renderTable() {
 
   if (pageData.length === 0) {
     tbody.innerHTML = `<tr><td colspan="9">
-      <div class="dash-empty" style="padding: 60px 20px;">
-        <div class="dash-empty-icon">📋</div>
+      <div class="empty-block">
         <h4>Nenhuma OS encontrada</h4>
         <p>${currentSearch ? `Nenhum resultado para "<strong>${escapeHtml(currentSearch)}</strong>".` : 'Não há ordens de serviço com os filtros selecionados.'}</p>
         ${currentSearch ? `<button class="btn btn-sm mt-2" onclick="document.getElementById('search-input').value='';document.getElementById('search-input').dispatchEvent(new Event('input'))">Limpar busca</button>` : ''}
@@ -261,52 +260,44 @@ function renderTable() {
     return;
   }
 
+  const icoSend = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="15" height="15"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+  const icoPrint = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="15" height="15"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
+
   tbody.innerHTML = pageData.map(os => {
-    const tecInitials = getInitials(os.tecNome || '');
-    const tecColor = getAvatarColor(os.tecNome || os.tecUid || '');
+    const num = `#${String(os.numero || '').padStart(5, '0')}`;
+    const titulo = escapeHtml(os.titulo || 'Sem título');
+    const categoria = escapeHtml(os.categoria || 'Aguardando triagem');
+    const setor = os.setor && allSetores[os.setor]
+      ? `<span class="sector-tag" title="${escapeHtml(allSetores[os.setor].nome)}">${escapeHtml(allSetores[os.setor].sigla)}</span>`
+      : (os.setor ? `<span class="sep">·</span><span>${escapeHtml(os.setor)}</span>` : '');
     const tecHtml = os.tecNome
-      ? `<div style="display:flex; align-items:center; gap:8px;">
-           <div class="avatar avatar-sm ${tecColor}">${tecInitials}</div>
-           <span style="font-size:13px; font-weight:500; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px;">${escapeHtml(os.tecNome)}</span>
-         </div>`
-      : '<span style="color:var(--text-muted); font-size:12px; font-style:italic;">Não atribuído</span>';
+      ? `<div class="os-tec"><div class="avatar avatar-sm ${getAvatarColor(os.tecNome || os.tecUid || '')}">${getInitials(os.tecNome)}</div><span class="os-tec-name">${escapeHtml(os.tecNome)}</span></div>`
+      : '<span class="os-unassigned">Não atribuído</span>';
 
     return `
-      <tr style="cursor:pointer; transition:background 0.15s;" onclick="window._openOS('${os.id}')" onmouseover="this.style.background='var(--surface-2)'" onmouseout="this.style.background='transparent'">
-        <td style="padding-left:20px;">
-          <span style="font-size:13px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">#${String(os.numero || '').padStart(5,'0')}</span>
+      <tr class="os-row" onclick="window._openOS('${os.id}')">
+        <td style="padding-left:16px;"><span class="os-num">${num}</span></td>
+        <td style="max-width:360px;">
+          <div class="os-title" title="${titulo}">${titulo}</div>
+          <div class="os-meta"><span>${categoria}</span>${setor}${os.solicitante ? `<span class="sep meta-sol">·</span><span class="meta-sol">${escapeHtml(os.solicitante)}</span>` : ''}</div>
         </td>
-        <td style="max-width:280px;">
-          <div style="font-weight:600; color:var(--text); font-size:13.5px; margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(os.titulo || 'Sem título')}">${escapeHtml(os.titulo || 'Sem título')}</div>
-          <div style="font-size:11.5px; display:flex; align-items:center; gap:6px;">
-            <span style="background:var(--bg-3); color:var(--text-muted); padding:2px 6px; border-radius:4px;">${escapeHtml(os.categoria || 'Aguardando Triagem')}</span>
-            ${os.setor && allSetores[os.setor] ? 
-              `<span style="background:${allSetores[os.setor].cor}20; color:${allSetores[os.setor].cor}; padding:2px 6px; border-radius:4px; font-weight:600; font-size:10px;" title="${escapeHtml(allSetores[os.setor].nome)}">${escapeHtml(allSetores[os.setor].sigla)}</span>` : 
-              (os.setor ? `<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-muted);" title="Setor Antigo">${escapeHtml(os.setor)}</span>` : '')}
-          </div>
-        </td>
-        <td class="hide-mobile" style="color:var(--text-3); font-size:13px; max-width:140px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(os.solicitante || '')}">${escapeHtml(os.solicitante || '—')}</td>
+        <td class="hide-mobile hide-xl" style="white-space:nowrap; max-width:150px; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(os.solicitante || '')}">${escapeHtml(os.solicitante || '—')}</td>
         <td>${tecHtml}</td>
         <td>${renderStatusBadge(os.status)}</td>
         <td class="hide-mobile">${renderPriorityBadge(os.prioridade || 'media')}</td>
         <td class="hide-tablet">${SLAEngine.renderTableBadge(os)}</td>
-        <td class="hide-mobile">
-          <div style="font-size:12px; color:var(--text-2); font-weight:500;">${formatDate(os.criadoEm)}</div>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${formatRelativeTime(os.criadoEm)}</div>
-        </td>
-        <td style="padding-right:20px; text-align:right;">
-          <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;" onclick="event.stopPropagation()">
-            <button class="btn btn-sm" onclick="window._openOS('${os.id}')" style="background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow-sm); font-weight:600;">
-              Abrir
-            </button>
-            ${currentUser?.role === 'admin' ? `
-            <button class="btn btn-sm btn-ghost" onclick="window._encaminharOS('${os.id}')" title="Encaminhar" style="padding:0 8px;">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            </button>` : ''}
-            <button class="btn btn-sm btn-ghost" onclick="window._printOS('${os.id}')" title="Imprimir PDF" style="padding:0 8px;">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            </button>
+        <td class="hide-mobile"><div class="os-date">${formatDate(os.criadoEm)}<small>${formatRelativeTime(os.criadoEm)}</small></div></td>
+        <td style="padding-right:12px;">
+          <div class="os-actions" onclick="event.stopPropagation()">
+            ${currentUser?.role === 'admin' ? `<button class="btn btn-sm btn-ghost" onclick="window._encaminharOS('${os.id}')" title="Encaminhar" aria-label="Encaminhar">${icoSend}</button>` : ''}
+            <button class="btn btn-sm btn-ghost" onclick="window._printOS('${os.id}')" title="Imprimir PDF" aria-label="Imprimir PDF">${icoPrint}</button>
           </div>
+        </td>
+        <td class="os-mobile">
+          <div class="os-card-m-top"><span class="os-num">${num}</span>${renderStatusBadge(os.status)}</div>
+          <div class="os-card-m-title">${titulo}</div>
+          <div class="os-card-m-meta">${categoria}${os.setor ? ` · ${escapeHtml(allSetores[os.setor]?.sigla || os.setor)}` : ''} · ${formatRelativeTime(os.criadoEm)}</div>
+          <div class="os-card-m-foot">${tecHtml}${SLAEngine.renderTableBadge(os)}</div>
         </td>
       </tr>
     `;
@@ -399,7 +390,7 @@ function renderTecFilter() {
   const opts = Object.entries(allTecnicos)
     .map(([id, t]) => `<option value="${id}">${escapeHtml(t.nome)}</option>`)
     .join('');
-  sel.innerHTML = `<option value="">Todos técnicos</option>${opts}`;
+  sel.innerHTML = `<option value="">Todos os técnicos</option>${opts}`;
   if (saved) sel.value = saved;
 }
 

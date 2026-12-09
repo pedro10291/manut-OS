@@ -36,7 +36,7 @@ export function normalizeStatus(os) {
  */
 export const STATUS_META = {
   [STATUS.ABERTA]:                { label: 'Aberta',     class: 'badge-aberta',     color: '#06b6d4' },
-  [STATUS.ATRIBUIDA]:             { label: 'Atribuída',  class: 'badge-aguardando', color: '#8b5cf6' },
+  [STATUS.ATRIBUIDA]:             { label: 'Atribuída',  class: 'badge-atribuida', color: '#8b5cf6' },
   [STATUS.ANDAMENTO]:             { label: 'Andamento',  class: 'badge-andamento',  color: '#f59e0b' },
   [STATUS.AGUARDANDO_ASSINATURA]: { label: 'Aguard. Assinatura', class: 'badge-aguardando', color: '#a855f7' },
   [STATUS.FINALIZADA]:            { label: 'Finalizada', class: 'badge-finalizada', color: '#22c55e' },

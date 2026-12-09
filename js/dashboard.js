@@ -3,7 +3,9 @@
    Sprint 1.2 — Painel Executivo Premium
    ======================================================= */
 
-import { STATUS, normalizeStatus } from './status.js';
+import { STATUS, normalizeStatus, STATUS_META } from './status.js';
+import { SLAEngine, SLA_STATUS } from './sla.js';
+import { columnChart, barList, stackedBars } from './charts.js';
 import { requireAuth, fazerLogout, getUsuarioAtual } from './auth.js';
 import { initUI, showToast, renderSidebarUser, applyRoleVisibility, hideLoader } from './ui.js';
 import {
@@ -24,8 +26,7 @@ requireAuth(['admin', 'tecnico', 'usuario'], (user) => {
   hideLoader();
 });
 
-let chartMensal = null;
-let chartStatus = null;
+let chartMonths = 6;
 let allOrdens   = [];
 let allTecnicos = {};
 
@@ -34,6 +35,7 @@ function setupPage(user) {
   listenOrdens(user);
   listenTecnicos();
   setupExportButton(user);
+  setupPeriodButtons();
   updateLastUpdateTime();
   setInterval(updateLastUpdateTime, 60_000);
 }
@@ -57,12 +59,13 @@ function listenOrdens(user) {
     }
 
     allOrdens = ordens;
-    renderKPIs(ordens, user);
-    renderAlerts(ordens);
+    renderKPIs(ordens);
     renderChartMensal(ordens);
     renderChartStatus(ordens);
-    renderActivity(ordens);
+    renderTecLoad(ordens);
     renderRanking(ordens);
+    renderAlerts(ordens);
+    renderActivity(ordens);
   });
 }
 
@@ -71,475 +74,247 @@ function listenTecnicos() {
   const tecRef = ref(database, 'tecnicos');
   onValue(tecRef, (snap) => {
     allTecnicos = snap.val() || {};
-    renderTecOnline();
+    renderTecLoad(allOrdens);
   });
 }
 
-// ── KPIs ──
-function renderKPIs(ordens, user) {
-  const hoje       = ordens.filter(os => isToday(os.criadoEm));
-  const abertas    = ordens.filter(os => os.status === STATUS.ABERTA).length;
-  const andamento  = ordens.filter(os => os.status === STATUS.ANDAMENTO).length;
-  const finalizadas= ordens.filter(os => os.status === STATUS.FINALIZADA || os.status === STATUS.FECHADA).length;
-  const total      = ordens.length;
-  const tempoMedio = calcularTempoMedio(ordens);
-  const tecCount   = Object.keys(allTecnicos).length;
+// ── Grupos de status ──
+const ATIVOS     = [STATUS.ABERTA, STATUS.ATRIBUIDA, STATUS.ANDAMENTO, STATUS.AGUARDANDO_ASSINATURA];
+const CONCLUIDOS = [STATUS.AGUARDANDO_ASSINATURA, STATUS.FINALIZADA, STATUS.FECHADA];
+const DAY = 86_400_000;
 
-  // Atualiza badge da sidebar
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fmtN = n => Number(n || 0).toLocaleString('pt-BR');
+const osNum = os => `#${String(os.numero || '').padStart(5, '0')}`;
+const isAtivo = os => ATIVOS.includes(os.status);
+// Serviço concluído pelo técnico (o horário de término é gravado ao pedir a assinatura)
+const isConcluido = os => CONCLUIDOS.includes(os.status) && os.finalizadoEm;
+
+function horas(ms) {
+  const h = ms / 3_600_000;
+  if (h < 1) return { v: Math.max(1, Math.round(h * 60)), u: 'min' };
+  if (h < 48) return { v: h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h), u: 'h' };
+  return { v: (h / 24).toFixed(1).replace('.', ','), u: 'd' };
+}
+
+function mesmoMes(d, ref) { return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); }
+
+// ── Indicadores ──
+function renderKPIs(ordens) {
+  const now = new Date();
+  const ativos = ordens.filter(isAtivo);
+  const semTec = ativos.filter(os => !os.tecUid && !os.tecId).length;
+  const andamento = ordens.filter(os => os.status === STATUS.ANDAMENTO).length;
+  const aguardAss = ordens.filter(os => os.status === STATUS.AGUARDANDO_ASSINATURA).length;
+  const atrasadas = ativos.filter(os => os.status !== STATUS.AGUARDANDO_ASSINATURA && SLAEngine.calculate(os).status === SLA_STATUS.OVERDUE).length;
+
+  const concl = ordens.filter(isConcluido);
+  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const conclMes  = concl.filter(os => mesmoMes(new Date(os.finalizadoEm), now)).length;
+  const conclPrev = concl.filter(os => mesmoMes(new Date(os.finalizadoEm), prevMonth)).length;
+  const delta = conclMes - conclPrev;
+
+  // SLA e tempo médio: serviços concluídos nos últimos 30 dias
+  const rec = concl.filter(os => now - new Date(os.finalizadoEm) <= 30 * DAY && os.criadoEm);
+  const noPrazo = rec.filter(os => new Date(os.finalizadoEm) <= new Date(SLAEngine.calculate(os).dueAt)).length;
+  const slaPct = rec.length ? Math.round(noPrazo / rec.length * 100) : null;
+  const mttr = rec.length ? horas(rec.reduce((s, os) => s + (new Date(os.finalizadoEm) - new Date(os.criadoEm)), 0) / rec.length) : null;
+
+  // Badge do menu
+  const abertas = ordens.filter(os => os.status === STATUS.ABERTA).length;
   const navBadge = document.getElementById('nav-os-badge');
   if (navBadge) {
-    if (abertas > 0) { navBadge.textContent = abertas; navBadge.classList.remove('hidden'); }
-    else navBadge.classList.add('hidden');
+    navBadge.textContent = abertas;
+    navBadge.classList.toggle('hidden', abertas === 0);
   }
 
-  // Taxa de resolução
-  const taxa = total > 0 ? Math.round((finalizadas / total) * 100) : 0;
+  const sub = document.getElementById('dash-subtitle');
+  if (sub) sub.textContent = `${fmtN(ordens.length)} ordens de serviço · atualizado às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 
-  const kpiData = [
-    {
-      icon: svgIcon('M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13'),
-      value: abertas, label: 'OS Abertas',
-      color: 'kpi-blue', link: 'os.html?filter=aberta'
-    },
-    {
-      icon: svgIcon('M12 2v10l4 2" /><circle cx="12" cy="12" r="10'),
-      value: andamento, label: 'Em Andamento',
-      color: 'kpi-amber', link: 'os.html?filter=andamento'
-    },
-    {
-      icon: svgIcon('M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01'),
-      value: finalizadas, label: 'Finalizadas',
-      color: 'kpi-green', link: 'os.html?filter=finalizada'
-    },
-    {
-      icon: svgIcon('M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'),
-      value: hoje.length, label: 'Abertas Hoje',
-      color: 'kpi-accent', link: 'os.html'
-    },
-    {
-      icon: svgIcon('M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75'),
-      value: tecCount, label: 'Técnicos',
-      color: 'kpi-purple', link: 'usuarios.html'
-    },
-    {
-      icon: svgIcon('M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'),
-      value: tempoMedio?.label || '—', label: 'Tempo Médio',
-      color: 'kpi-red', raw: true
-    }
+  const kpis = [
+    { label: 'Backlog', value: fmtN(ativos.length), foot: semTec ? `${semTec} sem técnico` : 'Todas atribuídas', link: 'os.html?filter=aberta' },
+    { label: 'Em andamento', value: fmtN(andamento), foot: `${aguardAss} aguardando assinatura`, link: 'os.html?filter=andamento' },
+    { label: 'Atrasadas', value: fmtN(atrasadas), foot: ativos.length ? `${Math.round(atrasadas / ativos.length * 100)}% do backlog` : 'Sem backlog', alert: atrasadas > 0, link: 'os.html' },
+    { label: 'Concluídas no mês', value: fmtN(conclMes),
+      foot: delta === 0 ? 'Igual ao mês anterior' : `<span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span> vs. mês anterior` },
+    { label: 'SLA cumprido', value: slaPct == null ? '—' : `${slaPct}<small>%</small>`,
+      foot: rec.length ? `${noPrazo} de ${rec.length} nos últimos 30 dias` : 'Sem conclusões em 30 dias', meter: slaPct },
+    { label: 'Tempo de atendimento', value: mttr ? `${mttr.v}<small>${mttr.u}</small>` : '—',
+      foot: rec.length ? `Média dos últimos 30 dias` : 'Sem conclusões em 30 dias' },
   ];
 
   const grid = document.getElementById('kpi-grid');
   if (!grid) return;
-
-  grid.innerHTML = kpiData.map(({ icon, value, label, color, link, raw }) => `
-    ${link ? `<a href="${link}" class="kpi-card ${color}" style="text-decoration:none;">` : `<div class="kpi-card ${color}">`}
-      <div class="kpi-card-bg"></div>
-      <div class="kpi-top">
-        <div class="kpi-icon-wrap">${icon}</div>
-      </div>
-      <div class="kpi-body">
-        <div class="kpi-value">${raw ? value : Number(value).toLocaleString('pt-BR')}</div>
-        <div class="kpi-label">${label}</div>
-      </div>
-    ${link ? '</a>' : '</div>'}
-  `).join('');
+  grid.innerHTML = kpis.map(k => {
+    const tag = k.link ? 'a' : 'div';
+    return `<${tag} class="kpi${k.alert ? ' is-alert' : ''}" ${k.link ? `href="${k.link}"` : ''}>
+      <div class="kpi-label" title="${k.label}">${k.label}</div>
+      <div class="kpi-value tabular">${k.value}</div>
+      ${k.meter != null ? `<div class="kpi-meter"><span style="width:${k.meter}%"></span></div>` : ''}
+      <div class="kpi-foot">${k.foot}</div>
+    </${tag}>`;
+  }).join('');
 }
 
-// ── Alertas Operacionais: Urgentes e Atrasadas ──
-function renderAlerts(ordens) {
-  const container = document.getElementById('dash-alerts-grid');
-  if (!container) return;
-
+// ── Abertas × concluídas por mês ──
+function renderChartMensal(ordens) {
+  const box = document.getElementById('chart-mensal');
+  if (!box) return;
   const now = new Date();
-
-  // OS Atrasadas: prazo vencido e status não finalizado/cancelado
-  const atrasadas = ordens
-    .filter(os =>
-      os.prazo &&
-      ![STATUS.FINALIZADA,STATUS.FECHADA,STATUS.CANCELADA].includes(os.status) &&
-      new Date(os.prazo) < now
-    )
-    .sort((a, b) => new Date(a.prazo) - new Date(b.prazo))
-    .slice(0, 5);
-
-  // OS Urgentes: prioridade alta e status ativo (aberta ou andamento)
-  const urgentes = ordens
-    .filter(os =>
-      os.prioridade === 'alta' &&
-      [STATUS.ABERTA, STATUS.ANDAMENTO].includes(os.status)
-    )
-    .sort((a, b) => new Date(a.criadoEm) - new Date(b.criadoEm))
-    .slice(0, 5);
-
-  // Só exibe o bloco se houver pelo menos um dos dois
-  if (atrasadas.length === 0 && urgentes.length === 0) {
-    container.innerHTML = '';
-    return;
-  }
-
-  container.innerHTML = `
-    ${buildAlertCard({
-      type: 'danger',
-      title: 'OS Atrasadas',
-      count: atrasadas.length,
-      items: atrasadas,
-      emptyMsg: 'Nenhuma OS atrasada',
-      badgeLabel: os => {
-        const dias = Math.ceil((now - new Date(os.prazo)) / 86_400_000);
-        return `Atrasada ${dias}d`;
-      },
-      badgeClass: 'overdue',
-      metaLabel: os => os.tecNome ? `Resp: ${escapeHtml(os.tecNome)}` : (os.setor ? escapeHtml(os.setor) : '—'),
-      linkFilter: STATUS.ABERTA,
-      svgPath: 'M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'
-    })}
-    ${buildAlertCard({
-      type: 'warning',
-      title: 'Alta Prioridade',
-      count: urgentes.length,
-      items: urgentes,
-      emptyMsg: 'Nenhuma OS urgente',
-      badgeLabel: os => os.status === STATUS.ABERTA ? 'Aberta' : 'Andamento',
-      badgeClass: 'urgent',
-      metaLabel: os => os.tecNome ? `Resp: ${escapeHtml(os.tecNome)}` : (os.setor ? escapeHtml(os.setor) : '—'),
-      linkFilter: STATUS.ABERTA,
-      svgPath: 'M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9l-7-7zm-1 13H8m4-4H8'
-    })}
-  `;
-}
-
-function buildAlertCard({ type, title, count, items, emptyMsg, badgeLabel, badgeClass, metaLabel, linkFilter, svgPath }) {
-  const rows = items.length === 0
-    ? `<div class="dash-alert-empty">
-        <div class="dash-alert-empty-icon">${type === 'danger' ? '✅' : '👍'}</div>
-        <p>${emptyMsg}</p>
-       </div>`
-    : items.map(os => `
-        <a href="os.html?id=${os.id}" class="dash-alert-item">
-          <span class="dash-alert-num">OS #${String(os.numero || '').padStart(5, '0')}</span>
-          <span class="dash-alert-info">
-            <span class="dash-alert-name">${escapeHtml(os.titulo || 'Sem título')}</span>
-            <span class="dash-alert-meta">${metaLabel(os)}</span>
-          </span>
-          <span class="dash-alert-badge ${badgeClass}">${badgeLabel(os)}</span>
-        </a>
-      `).join('');
-
-  return `
-    <div class="dash-alert-card alert-${type}">
-      <div class="dash-alert-header">
-        <div class="dash-alert-title-wrap">
-          <div class="dash-alert-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="${svgPath}"/>
-            </svg>
-          </div>
-          <span class="dash-alert-title">${title}</span>
-          ${count > 0 ? `<span class="dash-alert-count">${count}</span>` : ''}
-        </div>
-        <a href="os.html?filter=${linkFilter}" class="dash-alert-link">
-          Ver todas
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="9 18 15 12 9 6"/></svg>
-        </a>
-      </div>
-      <div class="dash-alert-list">${rows}</div>
-    </div>
-  `;
-}
-
-// ── Chart.js — configuração para tema claro ──
-function chartDefaults() {
-  return {
-    textColor: '#6b7280',
-    gridColor: 'rgba(0,0,0,0.06)',
-    bgCard:    '#ffffff'
-  };
-}
-
-// ── Gráfico Mensal ──
-function renderChartMensal(ordens, months = 6) {
-  const canvas = document.getElementById('chart-mensal');
-  if (!canvas) return;
-
-  const data = agruparPorMes(ordens, months);
-  const { textColor, gridColor } = chartDefaults();
-
-  const cfg = {
-    type: 'bar',
-    data: {
-      labels: data.map(d => d.label),
-      datasets: [
-        {
-          label: 'Abertas',
-          data: data.map(d => d.abertas),
-          backgroundColor: 'rgba(2,132,199,0.12)',
-          borderColor: '#0284c7',
-          borderWidth: 1.5,
-          borderRadius: 5,
-          borderSkipped: false,
-        },
-        {
-          label: 'Finalizadas',
-          data: data.map(d => d.finalizadas),
-          backgroundColor: 'rgba(22,163,74,0.12)',
-          borderColor: '#16a34a',
-          borderWidth: 1.5,
-          borderRadius: 5,
-          borderSkipped: false,
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          labels: {
-            color: textColor,
-            font: { family: 'Inter', size: 12, weight: '500' },
-            boxWidth: 10, boxHeight: 10, borderRadius: 3, useBorderRadius: true
-          }
-        },
-        tooltip: {
-          mode: 'index', intersect: false,
-          backgroundColor: '#fff', borderColor: 'rgba(0,0,0,0.09)',
-          borderWidth: 1, titleColor: '#111827', bodyColor: '#6b7280',
-          padding: 10,
-          titleFont: { family: 'Inter', weight: '700', size: 12 },
-          bodyFont: { family: 'Inter', size: 12 }
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: gridColor, drawBorder: false },
-          ticks: { color: textColor, font: { family: 'Inter', size: 11 } }
-        },
-        y: {
-          grid: { color: gridColor, drawBorder: false },
-          ticks: { color: textColor, precision: 0, font: { family: 'Inter', size: 11 } },
-          beginAtZero: true
-        }
-      }
+  const months = [];
+  for (let i = chartMonths - 1; i >= 0; i--) months.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
+  const key = d => `${d.getFullYear()}-${d.getMonth()}`;
+  const idx = Object.fromEntries(months.map((d, i) => [key(d), i]));
+  const abertas = months.map(() => 0), concl = months.map(() => 0);
+  ordens.forEach(os => {
+    const c = new Date(os.criadoEm);
+    if (!isNaN(c) && idx[key(c)] != null) abertas[idx[key(c)]]++;
+    if (isConcluido(os)) {
+      const f = new Date(os.finalizadoEm);
+      if (!isNaN(f) && idx[key(f)] != null) concl[idx[key(f)]]++;
     }
-  };
+  });
+  const short = d => d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  columnChart(box, {
+    categories: months.map(d => (d.getMonth() === 0 || chartMonths <= 6 && d === months[0]) ? `${short(d)} ${String(d.getFullYear()).slice(2)}` : short(d)),
+    fullLabels: months.map(d => d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
+    series: [
+      { name: 'Abertas', color: css('--chart-s1'), values: abertas },
+      { name: 'Concluídas', color: css('--chart-s2'), values: concl },
+    ],
+    height: 250,
+  });
+}
 
-  if (chartMensal) { chartMensal.destroy(); }
-  chartMensal = new Chart(canvas, cfg);
-
-  // Botões de período
+function setupPeriodButtons() {
   document.querySelectorAll('.chart-period-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.chart-period-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      renderChartMensal(allOrdens, parseInt(btn.dataset.period));
+      document.querySelectorAll('.chart-period-btn').forEach(b => b.classList.toggle('active', b === btn));
+      chartMonths = parseInt(btn.dataset.period, 10);
+      renderChartMensal(allOrdens);
     });
   });
 }
 
-// ── Gráfico Donut por Status ──
+// ── OS por status ──
+const STATUS_ORDER = [
+  [STATUS.ABERTA, '--st-aberta'], [STATUS.ATRIBUIDA, '--st-atribuida'], [STATUS.ANDAMENTO, '--st-andamento'],
+  [STATUS.AGUARDANDO_ASSINATURA, '--st-aguardando'], [STATUS.FINALIZADA, '--st-finalizada'],
+  [STATUS.FECHADA, '--st-fechada'], [STATUS.CANCELADA, '--st-cancelada'],
+];
 function renderChartStatus(ordens) {
-  const canvas   = document.getElementById('chart-status');
-  const legend   = document.getElementById('status-legend');
-  const totalLabel = document.getElementById('total-os-label');
-  if (!canvas) return;
+  const box = document.getElementById('chart-status');
+  if (!box) return;
+  const total = ordens.length;
+  const lbl = document.getElementById('total-os-label');
+  if (lbl) lbl.textContent = `${fmtN(total)} OS no total`;
+  const filterOf = { [STATUS.ATRIBUIDA]: null, [STATUS.AGUARDANDO_ASSINATURA]: null, [STATUS.FECHADA]: 'finalizada' };
+  barList(box, STATUS_ORDER.map(([st, color]) => ({
+    label: STATUS_META[st]?.label || st,
+    value: ordens.filter(os => os.status === st).length,
+    color: css(color), dot: true,
+    href: (st in filterOf) ? (filterOf[st] ? `os.html?filter=${filterOf[st]}` : null) : `os.html?filter=${st}`,
+  })), { total, showPct: true, emptyText: 'Nenhuma OS registrada.' });
+}
 
-  const counts = {
-    aberta:     ordens.filter(o => o.status === STATUS.ABERTA).length,
-    andamento:  ordens.filter(o => o.status === STATUS.ANDAMENTO).length,
-    finalizada: ordens.filter(o => o.status === STATUS.FINALIZADA || o.status === STATUS.FECHADA).length,
-    cancelada:  ordens.filter(o => o.status === STATUS.CANCELADA).length,
-    aguardando: ordens.filter(o => o.status === STATUS.AGUARDANDO).length,
-  };
-
-  const total = Object.values(counts).reduce((s, v) => s + v, 0);
-  if (totalLabel) totalLabel.textContent = `${total} OS no total`;
-
-  const statusItems = [
-    { key: STATUS.ABERTA,     label: 'Abertas',     color: '#0284c7' },
-    { key: STATUS.ANDAMENTO,  label: 'Andamento',   color: '#d97706' },
-    { key: STATUS.FINALIZADA, label: 'Finalizadas', color: '#16a34a' },
-    { key: STATUS.CANCELADA,  label: 'Canceladas',  color: '#dc2626' },
-    { key: STATUS.AGUARDANDO, label: 'Aguardando',  color: '#7c3aed' },
-  ].filter(s => counts[s.key] > 0);
-
-  if (legend) {
-    if (statusItems.length === 0) {
-      legend.innerHTML = `<p style="font-size:12px;color:var(--text-muted);">Nenhum dado</p>`;
-    } else {
-      legend.innerHTML = statusItems.map(s => `
-        <div class="legend-item">
-          <div class="legend-dot" style="background:${s.color};"></div>
-          <span>${s.label}</span>
-          <span class="legend-val">${counts[s.key]}</span>
-          <span class="legend-pct">${total ? Math.round(counts[s.key] / total * 100) : 0}%</span>
-        </div>
-      `).join('');
-    }
-  }
-
-  if (chartStatus) chartStatus.destroy();
-
-  if (statusItems.length === 0) {
-    // Donut vazio
-    chartStatus = new Chart(canvas, {
-      type: 'doughnut',
-      data: { datasets: [{ data: [1], backgroundColor: ['#e5e7eb'], borderWidth: 0 }] },
-      options: { responsive: true, maintainAspectRatio: true, cutout: '65%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
-    });
-    return;
-  }
-
-  chartStatus = new Chart(canvas, {
-    type: 'doughnut',
-    data: {
-      labels: statusItems.map(s => s.label),
-      datasets: [{
-        data: statusItems.map(s => counts[s.key]),
-        backgroundColor: statusItems.map(s => s.color + '22'),
-        borderColor: statusItems.map(s => s.color),
-        borderWidth: 2, hoverOffset: 5
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: true,
-      cutout: '68%',
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: '#fff', borderColor: 'rgba(0,0,0,0.09)', borderWidth: 1,
-          titleColor: '#111827', bodyColor: '#6b7280', padding: 10,
-          titleFont: { family: 'Inter', weight: '700', size: 12 },
-          bodyFont: { family: 'Inter', size: 12 },
-          callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed} (${Math.round(ctx.parsed / total * 100)}%)` }
-        }
-      }
-    }
+// ── Carga por técnico (backlog empilhado por status) ──
+function renderTecLoad(ordens) {
+  const box = document.getElementById('chart-tecnicos');
+  if (!box) return;
+  const keys = [
+    { key: STATUS.ATRIBUIDA, name: 'Na fila', color: css('--st-aberta') },
+    { key: STATUS.ANDAMENTO, name: 'Em andamento', color: css('--st-andamento') },
+    { key: STATUS.AGUARDANDO_ASSINATURA, name: 'Aguard. assinatura', color: css('--st-aguardando') },
+  ];
+  const map = {};
+  Object.entries(allTecnicos).forEach(([id, t]) => {
+    if (t && t.ativo !== false) map[t.uid || id] = { label: t.nome || 'Técnico', values: {} };
   });
-}
-
-// ── Activity Feed ──
-function renderActivity(ordens) {
-  const list    = document.getElementById('activity-list');
-  const countEl = document.getElementById('activity-count');
-  if (!list) return;
-
-  const sorted = [...ordens]
-    .sort((a, b) => new Date(b.atualizadoEm || b.criadoEm) - new Date(a.atualizadoEm || a.criadoEm))
-    .slice(0, 10);
-
-  if (countEl) countEl.textContent = `${sorted.length} recentes`;
-
-  if (sorted.length === 0) {
-    list.innerHTML = emptyState('📋', 'Nenhuma OS', 'Nenhuma ordem de serviço registrada ainda.');
-    return;
-  }
-
-  const statusIcon = {
-    aberta:     { bg: '#e0f2fe', icon: '📄' },
-    andamento:  { bg: '#fef3c7', icon: '⚙️' },
-    finalizada: { bg: '#dcfce7', icon: '✅' },
-    cancelada:  { bg: '#fee2e2', icon: '✕'  },
-    aguardando: { bg: '#ede9fe', icon: '⏳' },
-  };
-
-  list.innerHTML = sorted.map(os => {
-    const cfg  = statusIcon[os.status] || statusIcon.aberta;
-    const date = os.atualizadoEm || os.criadoEm;
-    return `
-      <div class="activity-item">
-        <div class="activity-icon" style="background:${cfg.bg};">${cfg.icon}</div>
-        <div class="activity-content">
-          <div class="activity-text">
-            <span class="activity-os-num">OS #${String(os.numero || '').padStart(5, '0')}</span>
-            — ${escapeHtml(os.titulo || 'Sem título')}
-          </div>
-          <div class="activity-time">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            ${formatRelativeTime(date)}
-            ${os.tecNome ? `· <strong>${escapeHtml(os.tecNome)}</strong>` : ''}
-          </div>
-        </div>
-        <a href="os.html?id=${os.id}" class="btn btn-sm btn-ghost" style="flex-shrink:0;">Ver</a>
-      </div>
-    `;
-  }).join('');
-}
-
-// ── Técnicos ──
-function renderTecOnline() {
-  const list    = document.getElementById('tec-online-list');
-  const countEl = document.getElementById('online-count');
-  if (!list) return;
-
-  const tecs = Object.entries(allTecnicos).map(([id, t]) => ({ id, ...t }));
-  if (countEl) countEl.textContent = `${tecs.length} técnico${tecs.length !== 1 ? 's' : ''}`;
-
-  if (tecs.length === 0) {
-    list.innerHTML = `<p style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">Nenhum técnico cadastrado</p>`;
-    return;
-  }
-
-  // Contagem de OS ativas por técnico
-  const osPerTec = {};
-  allOrdens.forEach(os => {
-    if (os.tecId && [STATUS.ABERTA, STATUS.ANDAMENTO].includes(os.status)) {
-      osPerTec[os.tecId] = (osPerTec[os.tecId] || 0) + 1;
-    }
+  let semTec = 0;
+  ordens.filter(isAtivo).forEach(os => {
+    const k = os.tecUid || os.tecId;
+    if (!k) { semTec++; return; }
+    if (!map[k]) map[k] = { label: os.tecNome || 'Técnico', values: {} };
+    const st = os.status === STATUS.ABERTA ? STATUS.ATRIBUIDA : os.status;
+    map[k].values[st] = (map[k].values[st] || 0) + 1;
   });
-
-  // Ordena: quem tem mais OS ativas aparece primeiro
-  tecs.sort((a, b) => (osPerTec[b.id] || 0) - (osPerTec[a.id] || 0));
-
-  list.innerHTML = tecs.map(t => {
-    const initials = getInitials(t.nome);
-    const color    = getAvatarColor(t.nome || t.id);
-    const count    = osPerTec[t.id] || 0;
-    return `
-      <div class="tec-online-item">
-        <div class="avatar avatar-sm ${color}">${initials}</div>
-        <div class="tec-online-info">
-          <div class="tec-online-name">${escapeHtml(t.nome)}</div>
-          <div class="tec-online-status">${count > 0 ? `${count} OS ativa${count !== 1 ? 's' : ''}` : 'Sem OS ativas'}</div>
-        </div>
-        ${count > 0 ? `<span class="tec-online-count">${count}</span>` : ''}
-      </div>
-    `;
-  }).join('');
+  const rows = Object.values(map)
+    .map(r => ({ ...r, t: Object.values(r.values).reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.t - a.t || a.label.localeCompare(b.label))
+    .slice(0, 8);
+  const sub = document.getElementById('tec-sub');
+  if (sub) sub.textContent = semTec ? `OS em aberto por técnico · ${semTec} ainda sem técnico` : 'OS em aberto atribuídas a cada técnico';
+  stackedBars(box, keys, rows, { emptyText: 'Nenhum técnico cadastrado.' });
 }
 
-// ── Ranking de Categorias ──
+// ── Categorias (90 dias) ──
 function renderRanking(ordens) {
-  const list = document.getElementById('rank-list');
-  if (!list) return;
-
+  const box = document.getElementById('chart-categorias');
+  if (!box) return;
+  const since = Date.now() - 90 * DAY;
   const freq = {};
-  ordens.filter(os => os.status !== STATUS.CANCELADA).forEach(os => {
+  ordens.filter(os => os.status !== STATUS.CANCELADA && new Date(os.criadoEm).getTime() >= since).forEach(os => {
     const cat = os.categoria || 'Sem categoria';
     freq[cat] = (freq[cat] || 0) + 1;
   });
+  let ranked = Object.entries(freq).sort((a, b) => b[1] - a[1]);
+  if (ranked.length > 7) {
+    const rest = ranked.slice(6).reduce((s, [, n]) => s + n, 0);
+    ranked = [...ranked.slice(0, 6), ['Outras', rest]];
+  }
+  const color = css('--accent');
+  barList(box, ranked.map(([label, value]) => ({ label, value, color })), { showPct: true, emptyText: 'Nenhuma OS nos últimos 90 dias.' });
+}
 
-  const ranked = Object.entries(freq)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
+// ── Requer atenção: atrasadas + alta prioridade ──
+function renderAlerts(ordens) {
+  const box = document.getElementById('dash-alerts-grid');
+  if (!box) return;
+  const ativos = ordens.filter(os => isAtivo(os) && os.status !== STATUS.AGUARDANDO_ASSINATURA);
+  const withSla = ativos.map(os => ({ os, sla: SLAEngine.calculate(os) }));
+  const atrasadas = withSla.filter(x => x.sla.status === SLA_STATUS.OVERDUE).sort((a, b) => a.sla.remainingHours - b.sla.remainingHours);
+  const alta = withSla.filter(x => x.sla.status !== SLA_STATUS.OVERDUE && x.os.prioridade === 'alta')
+    .sort((a, b) => a.sla.remainingHours - b.sla.remainingHours);
+  const sub = document.getElementById('attention-sub');
+  if (sub) sub.textContent = `${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''} · ${alta.length} de alta prioridade no prazo`;
 
-  if (ranked.length === 0) {
-    list.innerHTML = `<p style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">Nenhum dado disponível</p>`;
+  const rows = [...atrasadas, ...alta].slice(0, 8);
+  if (!rows.length) {
+    box.innerHTML = `<div class="att-empty">Nenhuma OS atrasada ou de alta prioridade em aberto.</div>`;
     return;
   }
+  box.innerHTML = `<div class="table-scroll"><table class="att-table">
+    <thead><tr><th>OS</th><th>Título</th><th class="hide-sm">Técnico</th><th class="hide-sm">Prioridade</th><th>Prazo</th></tr></thead>
+    <tbody>${rows.map(({ os, sla }) => `
+      <tr onclick="location.href='os.html?id=${encodeURIComponent(os.id)}'">
+        <td><span class="os-num">${osNum(os)}</span></td>
+        <td><div class="os-title" title="${escapeHtml(os.titulo || '')}">${escapeHtml(os.titulo || 'Sem título')}</div></td>
+        <td class="hide-sm">${os.tecNome ? escapeHtml(os.tecNome) : '<span class="os-unassigned">Sem técnico</span>'}</td>
+        <td class="hide-sm">${renderPriorityBadge(os.prioridade || 'media')}</td>
+        <td>${SLAEngine.renderTableBadge(os)}</td>
+      </tr>`).join('')}
+    </tbody></table></div>`;
+}
 
-  const max = ranked[0][1];
-  list.innerHTML = ranked.map(([cat, count], i) => `
-    <div class="rank-item">
-      <div class="rank-num">${i + 1}</div>
-      <div class="rank-label">${escapeHtml(cat)}</div>
-      <div class="rank-bar-wrap">
-        <div class="rank-bar">
-          <div class="rank-bar-fill" style="width:${Math.round(count / max * 100)}%"></div>
-        </div>
-      </div>
-      <div class="rank-count">${count}</div>
-    </div>
-  `).join('');
+// ── Últimas atualizações ──
+function renderActivity(ordens) {
+  const list = document.getElementById('activity-list');
+  const countEl = document.getElementById('activity-count');
+  if (!list) return;
+  const sorted = [...ordens]
+    .sort((a, b) => new Date(b.atualizadoEm || b.criadoEm) - new Date(a.atualizadoEm || a.criadoEm))
+    .slice(0, 8);
+  if (countEl) countEl.textContent = 'Movimentações mais recentes';
+  if (!sorted.length) {
+    list.innerHTML = `<div class="att-empty" style="border-top:0;margin-top:0">Nenhuma ordem de serviço registrada ainda.</div>`;
+    return;
+  }
+  list.innerHTML = sorted.map(os => `
+    <a class="activity-row" href="os.html?id=${encodeURIComponent(os.id)}">
+      <div class="activity-title"><span class="os-num">${osNum(os)}</span>${escapeHtml(os.titulo || 'Sem título')}</div>
+      <div class="activity-time">${formatRelativeTime(os.atualizadoEm || os.criadoEm)}</div>
+      <div class="activity-meta">${renderStatusBadge(os.status)}${os.tecNome ? `<span>${escapeHtml(os.tecNome)}</span>` : ''}</div>
+    </a>`).join('');
 }
 
 // ── Export Button ──
@@ -564,19 +339,4 @@ function setupExportButton(user) {
 function updateLastUpdateTime() {
   const el = document.getElementById('last-update');
   if (el) el.textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-}
-
-// ── Helpers ──
-function svgIcon(path) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${path}"/></svg>`;
-}
-
-function emptyState(icon, title, desc) {
-  return `
-    <div class="dash-empty" style="padding:40px 0;">
-      <div class="dash-empty-icon">${icon}</div>
-      <h4>${title}</h4>
-      <p>${desc}</p>
-    </div>
-  `;
 }

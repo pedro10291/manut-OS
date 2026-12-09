@@ -8,10 +8,11 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236366f1'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='18' font-family='system-ui' fill='white'>OS</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 
@@ -34,7 +35,7 @@
           </svg>
         </div>
         <div class="sidebar-brand">
-          <span class="sidebar-brand-name">Sistema OS</span>
+          <span class="sidebar-brand-name">manutOS</span>
           <span class="sidebar-brand-sub">v2.0</span>
         </div>
         <button class="sidebar-toggle" id="sidebar-toggle-desktop" title="Colapsar menu">
@@ -117,49 +118,46 @@
         </div>
 
         <!-- Toolbar: Search + Filters -->
-        <div class="flex items-center justify-between gap-4 mb-4" style="flex-wrap:wrap; background:var(--surface); padding:12px 16px; border-radius:var(--r-lg); border:1px solid var(--border); box-shadow:var(--shadow-sm);">
-          <div class="filter-bar" id="filter-bar" style="gap:4px;">
-            <div class="chip active" data-filter="todas" style="border-radius:6px; font-weight:600;">Todas</div>
-            <div class="chip" data-filter="aberta" style="border-radius:6px; font-weight:600;">Abertas</div>
-            <div class="chip" data-filter="andamento" style="border-radius:6px; font-weight:600;">Andamento</div>
-            <div class="chip" data-filter="finalizada" style="border-radius:6px; font-weight:600;">Finalizadas</div>
-            <div class="chip" data-filter="cancelada" style="border-radius:6px; font-weight:600;">Canceladas</div>
+        <div class="list-toolbar">
+          <div class="segmented filter-bar" id="filter-bar" role="tablist" aria-label="Status">
+            <div class="chip active" data-filter="todas">Todas</div>
+            <div class="chip" data-filter="aberta">Abertas</div>
+            <div class="chip" data-filter="andamento">Em andamento</div>
+            <div class="chip" data-filter="finalizada">Finalizadas</div>
+            <div class="chip" data-filter="cancelada">Canceladas</div>
           </div>
-          <div class="flex items-center gap-3" style="flex-wrap:wrap; flex:1; justify-content:flex-end;">
-            <!-- Priority filter -->
-            <select class="form-control" id="filter-priority" style="height:36px; width:auto; padding-right:32px; font-size:13px; font-weight:500; background-color:var(--bg-2); border-color:transparent;" title="Filtrar por prioridade">
-              <option value="">Todas Prioridades</option>
-              <option value="alta">Prioridade Alta</option>
-              <option value="media">Prioridade Média</option>
-              <option value="baixa">Prioridade Baixa</option>
+          <div class="list-toolbar-filters">
+            <select class="form-control" id="filter-priority" title="Filtrar por prioridade">
+              <option value="">Toda prioridade</option>
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="baixa">Baixa</option>
             </select>
-            <!-- Tech filter -->
-            <select class="form-control" id="filter-tec" style="height:36px; width:auto; padding-right:32px; font-size:13px; font-weight:500; background-color:var(--bg-2); border-color:transparent;" title="Filtrar por técnico">
-              <option value="">Todos Técnicos</option>
+            <select class="form-control" id="filter-tec" title="Filtrar por técnico">
+              <option value="">Técnico: todos</option>
             </select>
-            <!-- Search -->
-            <div class="search-bar" style="max-width:260px; width:100%;">
-              <span class="search-bar-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-              <input type="search" class="search-input" id="search-input" placeholder="Buscar por número, título, local..." autocomplete="off" style="height:36px; font-size:13px;">
+            <div class="search-bar">
+              <span class="search-bar-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+              <input type="search" class="search-input" id="search-input" placeholder="Buscar nº, título, local…" autocomplete="off">
             </div>
           </div>
         </div>
 
         <!-- OS Table -->
-        <div class="table-container" style="border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:var(--r-lg); overflow:hidden; background:var(--surface);">
+        <div class="table-container">
           <div class="table-scroll">
-            <table class="table" id="os-table" style="margin:0;">
-              <thead style="background:var(--surface-2);">
+            <table class="table os-table" id="os-table">
+              <thead>
                 <tr>
-                  <th class="sortable" data-sort="numero" style="padding-left:20px;">N° OS</th>
-                  <th>Título / Categoria</th>
-                  <th class="hide-mobile">Solicitante</th>
+                  <th class="sortable" data-sort="numero" style="padding-left:16px;">Nº</th>
+                  <th>Título</th>
+                  <th class="hide-mobile hide-xl">Solicitante</th>
                   <th>Técnico</th>
                   <th>Status</th>
                   <th class="hide-mobile">Prioridade</th>
                   <th class="hide-tablet">SLA</th>
                   <th class="hide-mobile sortable" data-sort="criadoEm">Abertura</th>
-                  <th style="padding-right:20px; text-align:right;">Ações</th>
+                  <th style="padding-right:16px; text-align:right;"><span class="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody id="os-tbody">
