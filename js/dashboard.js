@@ -36,6 +36,8 @@ function setupPage(user) {
   listenTecnicos();
   setupExportButton(user);
   setupPeriodButtons();
+  setupMoreArea();
+  renderGreeting(user);
   updateLastUpdateTime();
   setInterval(updateLastUpdateTime, 60_000);
 }
@@ -60,12 +62,9 @@ function listenOrdens(user) {
 
     allOrdens = ordens;
     renderKPIs(ordens);
-    renderChartMensal(ordens);
-    renderChartStatus(ordens);
-    renderTecLoad(ordens);
-    renderRanking(ordens);
     renderAlerts(ordens);
     renderActivity(ordens);
+    renderCharts();
   });
 }
 
@@ -74,7 +73,7 @@ function listenTecnicos() {
   const tecRef = ref(database, 'tecnicos');
   onValue(tecRef, (snap) => {
     allTecnicos = snap.val() || {};
-    renderTecLoad(allOrdens);
+    if (chartsVisible()) renderTecLoad(allOrdens);
   });
 }
 
@@ -95,6 +94,43 @@ function horas(ms) {
   if (h < 1) return { v: Math.max(1, Math.round(h * 60)), u: 'min' };
   if (h < 48) return { v: h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h), u: 'h' };
   return { v: (h / 24).toFixed(1).replace('.', ','), u: 'd' };
+}
+
+// ── Saudação (nome do usuário logado) ──
+function renderGreeting(user) {
+  const el = document.getElementById('dash-greet');
+  if (!el) return;
+  const h = new Date().getHours();
+  const periodo = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const nome = (user?.nome || '').trim().split(/\s+/)[0];
+  el.textContent = nome ? `${periodo}, ${nome}` : periodo;
+}
+
+// ── Gráficos: no celular ficam numa área recolhida e só são desenhados quando abertos ──
+const desktopMq = window.matchMedia('(min-width: 641px)');
+let moreOpen = false;
+function chartsVisible() { return desktopMq.matches || moreOpen; }
+
+function renderCharts() {
+  if (!chartsVisible()) return;
+  renderChartMensal(allOrdens);
+  renderChartStatus(allOrdens);
+  renderTecLoad(allOrdens);
+  renderRanking(allOrdens);
+}
+
+function setupMoreArea() {
+  const btn = document.getElementById('dash-more-toggle');
+  const area = document.getElementById('dash-more');
+  if (!btn || !area) return;
+  btn.addEventListener('click', () => {
+    moreOpen = !moreOpen;
+    area.classList.toggle('is-open', moreOpen);
+    btn.setAttribute('aria-expanded', String(moreOpen));
+    btn.querySelector('span').textContent = moreOpen ? 'Ocultar indicadores e gráficos' : 'Ver indicadores e gráficos';
+    renderCharts();
+  });
+  desktopMq.addEventListener('change', renderCharts);
 }
 
 function mesmoMes(d, ref) { return d.getMonth() === ref.getMonth() && d.getFullYear() === ref.getFullYear(); }
@@ -131,21 +167,21 @@ function renderKPIs(ordens) {
   const sub = document.getElementById('dash-subtitle');
   if (sub) sub.textContent = `${fmtN(ordens.length)} ordens de serviço · atualizado às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 
-  const kpis = [
+  const primary = [
     { label: 'Backlog', value: fmtN(ativos.length), foot: semTec ? `${semTec} sem técnico` : 'Todas atribuídas', link: 'os.html?filter=aberta' },
     { label: 'Em andamento', value: fmtN(andamento), foot: `${aguardAss} aguardando assinatura`, link: 'os.html?filter=andamento' },
     { label: 'Atrasadas', value: fmtN(atrasadas), foot: ativos.length ? `${Math.round(atrasadas / ativos.length * 100)}% do backlog` : 'Sem backlog', alert: atrasadas > 0, link: 'os.html' },
     { label: 'Concluídas no mês', value: fmtN(conclMes),
       foot: delta === 0 ? 'Igual ao mês anterior' : `<span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span> vs. mês anterior` },
+  ];
+  const secondary = [
     { label: 'SLA cumprido', value: slaPct == null ? '—' : `${slaPct}<small>%</small>`,
-      foot: rec.length ? `${noPrazo} de ${rec.length} nos últimos 30 dias` : 'Sem dados em 30 dias', meter: slaPct },
+      foot: rec.length ? `${noPrazo} de ${rec.length} no prazo · 30 dias` : 'Sem dados em 30 dias', meter: slaPct },
     { label: 'Tempo de atendimento', value: mttr ? `${mttr.v}<small>${mttr.u}</small>` : '—',
-      foot: rec.length ? `Média dos últimos 30 dias` : 'Sem dados em 30 dias' },
+      foot: rec.length ? `Média de 30 dias` : 'Sem dados em 30 dias' },
   ];
 
-  const grid = document.getElementById('kpi-grid');
-  if (!grid) return;
-  grid.innerHTML = kpis.map(k => {
+  const tile = k => {
     const tag = k.link ? 'a' : 'div';
     return `<${tag} class="kpi${k.alert ? ' is-alert' : ''}" ${k.link ? `href="${k.link}"` : ''}>
       <div class="kpi-label" title="${k.label}">${k.label}</div>
@@ -153,7 +189,11 @@ function renderKPIs(ordens) {
       ${k.meter != null ? `<div class="kpi-meter"><span style="width:${k.meter}%"></span></div>` : ''}
       <div class="kpi-foot">${k.foot}</div>
     </${tag}>`;
-  }).join('');
+  };
+  const grid = document.getElementById('kpi-grid');
+  if (grid) grid.innerHTML = primary.map(tile).join('');
+  const grid2 = document.getElementById('kpi-secondary');
+  if (grid2) grid2.innerHTML = secondary.map(tile).join('');
 }
 
 // ── Abertas × concluídas por mês ──
@@ -277,6 +317,9 @@ function renderAlerts(ordens) {
     .sort((a, b) => a.sla.remainingHours - b.sla.remainingHours);
   const sub = document.getElementById('attention-sub');
   if (sub) sub.textContent = `${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''} · ${alta.length} de alta prioridade no prazo`;
+  const total = atrasadas.length + alta.length;
+  const link = document.getElementById('attention-link');
+  if (link) link.textContent = total ? `Ver todas (${total})` : 'Ver todas';
 
   const rows = [...atrasadas, ...alta].slice(0, 8);
   if (!rows.length) {
@@ -304,7 +347,7 @@ function renderActivity(ordens) {
   const sorted = [...ordens]
     .sort((a, b) => new Date(b.atualizadoEm || b.criadoEm) - new Date(a.atualizadoEm || a.criadoEm))
     .slice(0, 7);
-  if (countEl) countEl.textContent = 'Movimentações mais recentes';
+  if (countEl) countEl.textContent = 'Atualizadas por último';
   if (!sorted.length) {
     list.innerHTML = `<div class="att-empty" style="border-top:0;margin-top:0">Nenhuma ordem de serviço registrada ainda.</div>`;
     return;

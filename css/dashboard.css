@@ -1,73 +1,79 @@
 /* =======================================================
    manutOS — Painel de manutenção
+   Celular: resumo operacional (4 indicadores, atenção, últimas OS;
+   indicadores de desempenho e gráficos numa área recolhida).
+   Desktop: visão completa com gráficos.
    ======================================================= */
 
-/* ── Faixa de indicadores ── */
-.kpi-strip {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+/* ── Cabeçalho da página ── */
+.dash-hero {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
   margin-bottom: 20px;
 }
-.kpi {
-  padding: 18px 20px 18px;
-  border-left: 1px solid var(--border);
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  display: block;
-}
-.kpi:first-child { border-left: 0; }
-a.kpi:hover { background: var(--surface-2); }
-a.kpi:hover .kpi-label { color: var(--accent); }
-.kpi-label {
-  font-size: 12.5px; color: var(--text-3); font-weight: 500;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.kpi-value {
-  font-size: 26px; font-weight: 600; color: var(--text);
-  line-height: 1.15; margin-top: 6px; letter-spacing: -0.01em;
-}
-.kpi-value small { font-size: 14px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
-.kpi-foot {
-  margin-top: 4px; font-size: 12px; color: var(--text-muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.kpi-foot .up   { color: var(--success); font-weight: 500; }
-.kpi-foot .down { color: var(--danger);  font-weight: 500; }
-.kpi.is-alert .kpi-value { color: var(--danger); }
-.kpi-meter { height: 4px; background: var(--bg-2); border-radius: 2px; margin-top: 8px; overflow: hidden; }
-.kpi-meter > span { display: block; height: 100%; background: var(--text-3); border-radius: 2px; }
+.dash-greet { font-size: 13px; color: var(--text-3); margin-bottom: 2px; min-height: 1.4em; }
+.dash-hero .page-title { font-size: 22px; margin-bottom: 2px; }
+.dash-new { flex-shrink: 0; }
 
-/* ── Grade de painéis ── */
-.dash-grid {
+/* ── Grade principal ── */
+.dash-layout {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 20px;
 }
-.span-4 { grid-column: span 4; }
-.span-6 { grid-column: span 6; }
-.span-8 { grid-column: span 8; }
+.dash-more { display: contents; }
+.dash-more-toggle { display: none; }
 
+.kpi-primary        { grid-column: span 8;  order: 1; }
+.kpi-secondary      { grid-column: span 4;  order: 2; }
+.dash-chart-main    { grid-column: span 8;  order: 3; }
+.dash-chart-status  { grid-column: span 4;  order: 4; }
+.dash-chart-tec     { grid-column: span 6;  order: 5; }
+.dash-chart-cat     { grid-column: span 6;  order: 6; }
+.dash-attention     { grid-column: span 8;  order: 7; }
+.dash-latest        { grid-column: span 4;  order: 8; }
+
+/* ── Indicadores ── */
+.kpi-grid { display: grid; gap: 12px; min-width: 0; }
+.kpi-primary   { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kpi {
+  display: block; min-width: 0;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  color: inherit; text-decoration: none;
+  transition: border-color var(--t);
+}
+a.kpi:hover { border-color: var(--border-hover); }
+.kpi-label { font-size: 12.5px; color: var(--text-3); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-value { font-size: 28px; font-weight: 600; color: var(--text); line-height: 1.15; margin-top: 8px; letter-spacing: -0.01em; }
+.kpi-value small { font-size: 14px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
+.kpi-foot { margin-top: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-foot .up   { color: var(--success); font-weight: 500; }
+.kpi-foot .down { color: var(--danger);  font-weight: 500; }
+.kpi.is-alert { box-shadow: inset 2px 0 0 var(--danger); }
+.kpi.is-alert .kpi-value { color: var(--danger); }
+.kpi-meter { height: 4px; background: var(--bg-2); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.kpi-meter > span { display: block; height: 100%; background: var(--text-3); border-radius: 2px; }
+
+/* ── Painéis ── */
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   min-width: 0;
   display: flex; flex-direction: column;
 }
-.panel-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 18px 20px 0;
-}
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
 .panel-title { font-size: 14px; font-weight: 600; color: var(--text); letter-spacing: 0; }
 .panel-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 1px; }
+.panel-link { font-size: 13px; font-weight: 500; color: var(--accent); white-space: nowrap; padding-top: 1px; }
+.panel-link:hover { color: var(--accent-2); text-decoration: underline; }
 .panel-body { padding: 16px 20px 20px; flex: 1; }
 .panel .segmented .chip { height: 26px; font-size: 12px; padding: 0 10px; }
 
-/* ── Tabela "Requer atenção" ── */
+/* ── Atenção necessária ── */
 .att-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 .att-table th {
   text-align: left; font-size: 11.5px; font-weight: 500; color: var(--text-3);
@@ -96,42 +102,70 @@ a.kpi:hover .kpi-label { color: var(--accent); }
 .activity-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted); min-width: 0; }
 .activity-meta .badge { font-size: 12px; }
 
+
 /* ── Responsivo ── */
 @media (max-width: 1280px) {
-  .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .kpi:nth-child(4) { border-left: 0; }
-  .kpi:nth-child(n+4) { border-top: 1px solid var(--border); }
+  .kpi-primary, .kpi-secondary { grid-column: span 12; }
+  .kpi-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1024px) {
-  .span-4, .span-6, .span-8 { grid-column: span 12; }
+  .dash-layout > *, .dash-more > * { grid-column: span 12; }
 }
+@media (max-width: 1024px) and (min-width: 641px) {
+  .kpi-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Celular: resumo operacional */
 @media (max-width: 640px) {
-  .dash .page-header { flex-direction: row; align-items: center; flex-wrap: nowrap; margin-bottom: 18px; }
-  .dash .page-header-actions { width: auto; flex-shrink: 0; }
-  .dash .page-header-actions .btn { flex: none; height: 36px; padding: 0 12px; }
-  .dash .page-subtitle { font-size: 12.5px; }
+  .dash-hero { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 16px; }
+  .dash-hero .page-title { font-size: 20px; }
+  .dash-hero .page-subtitle { font-size: 12.5px; }
+  .dash-new { width: 100%; height: 44px; font-size: 14px; }
 
-  /* Indicadores como blocos soltos, com respiro */
-  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: none; border: 0; border-radius: 0; margin-bottom: 18px; }
-  .kpi, .kpi:nth-child(n) { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 14px 14px 12px; }
-  .kpi-label { font-size: 12px; }
-  .kpi-value { font-size: 24px; margin-top: 4px; }
-  .kpi-foot { font-size: 11.5px; white-space: normal; line-height: 1.35; }
+  .dash-layout { display: flex; flex-direction: column; gap: 12px; }
+  .kpi-primary      { order: 1; }
+  .dash-attention   { order: 2; }
+  .dash-latest      { order: 3; }
+  .dash-more-toggle { order: 4; }
+  .dash-more        { order: 5; }
 
-  .dash-grid { gap: 14px; }
-  .panel-head { padding: 16px 16px 0; flex-wrap: nowrap; align-items: center; }
+  .kpi-grid, .kpi-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 14px; }
+  .kpi-value { font-size: 26px; margin-top: 6px; }
+  .kpi-foot { font-size: 11.5px; }
+
+  .panel-head { padding: 14px 16px 0; align-items: center; }
   .panel-head .panel-sub { display: none; }
-  .panel-body { padding: 14px 16px 16px; }
-  .panel .segmented .chip { padding: 0 8px; }
+  .panel-body { padding: 12px 16px 16px; }
+
+  /* Listas curtas no celular */
+  .dash-attention .att-table tbody tr:nth-child(n+4) { display: none; }
+  .dash-latest .activity-row:nth-child(n+6) { display: none; }
+
+  .att-table { margin-top: 12px; border-top: 1px solid var(--border); }
   .att-table thead { display: none; }
   .att-table, .att-table tbody { display: block; min-width: 0 !important; }
   .att-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
-  .att-table tr:last-child { border-bottom: 0; }
-  .att-table td { padding: 0; border: 0; }
+  .att-table tbody tr:nth-child(3) { border-bottom: 0; }
+  .att-table td { padding: 0; border: 0; white-space: normal; }
   .att-table td.hide-sm { display: none; }
   .att-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .att-table td:last-child { grid-column: 2; grid-row: 1; text-align: right; }
-  .att-table .os-title { max-width: none; }
-  .att-table { border-top: 1px solid var(--border); }
+  .att-table .os-title { max-width: none; white-space: nowrap; }
+  .att-empty { margin-top: 12px; padding: 20px 16px; }
+  .activity { margin-top: 12px; }
   .activity-row { padding: 10px 16px; }
+  .dash-latest .activity-row:nth-child(5) { border-bottom: 0; }
+
+  .dash-more-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 44px; width: 100%;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl);
+    color: var(--text-2); font-size: 13.5px; font-weight: 500;
+  }
+  .dash-more-toggle:hover { border-color: var(--border-hover); }
+  .dash-more-toggle svg { transition: transform var(--t); color: var(--text-3); }
+  .dash-more-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .dash-more { display: none; flex-direction: column; gap: 12px; }
+  .dash-more.is-open { display: flex; }
 }
