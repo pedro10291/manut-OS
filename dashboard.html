@@ -147,96 +147,108 @@
       <!-- Page Content -->
       <main class="page-content dash" role="main">
 
-        <div class="page-header">
-          <div>
+        <header class="dash-hero">
+          <div class="dash-hero-text">
+            <p class="dash-greet" id="dash-greet">&nbsp;</p>
             <h1 class="page-title">Painel de manutenção</h1>
             <p class="page-subtitle" id="dash-subtitle">Carregando dados…</p>
           </div>
-          <div class="page-header-actions">
-            <a href="os.html?new_os=true" class="btn btn-primary" id="btn-nova-os">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Nova OS
-            </a>
-          </div>
-        </div>
+          <a href="os.html?new_os=true" class="btn btn-primary dash-new" id="btn-nova-os">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nova OS
+          </a>
+        </header>
 
-        <!-- Indicadores -->
-        <section class="kpi-strip" id="kpi-grid" aria-label="Indicadores">
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-          <div class="kpi"><div class="kpi-label skeleton" style="width:70px;height:12px"></div><div class="kpi-value skeleton" style="width:48px;height:26px;margin-top:8px"></div></div>
-        </section>
+        <div class="dash-layout">
 
-        <div class="dash-grid">
-
-          <section class="panel span-8">
-            <header class="panel-head">
-              <div>
-                <h2 class="panel-title">Abertas × concluídas</h2>
-                <p class="panel-sub">OS abertas e concluídas em cada mês</p>
-              </div>
-              <div class="segmented" role="tablist" aria-label="Período">
-                <button class="chip chart-period-btn active" data-period="6" id="period-6">6M</button>
-                <button class="chip chart-period-btn" data-period="12" id="period-12">12M</button>
-              </div>
-            </header>
-            <div class="panel-body"><div class="viz" id="chart-mensal"></div></div>
+          <!-- Indicadores principais -->
+          <section class="kpi-grid kpi-primary" id="kpi-grid" aria-label="Indicadores principais">
+            <div class="kpi"><div class="skeleton" style="width:70px;height:12px"></div><div class="skeleton" style="width:44px;height:26px;margin-top:10px"></div></div>
+            <div class="kpi"><div class="skeleton" style="width:70px;height:12px"></div><div class="skeleton" style="width:44px;height:26px;margin-top:10px"></div></div>
+            <div class="kpi"><div class="skeleton" style="width:70px;height:12px"></div><div class="skeleton" style="width:44px;height:26px;margin-top:10px"></div></div>
+            <div class="kpi"><div class="skeleton" style="width:70px;height:12px"></div><div class="skeleton" style="width:44px;height:26px;margin-top:10px"></div></div>
           </section>
 
-          <section class="panel span-4">
+          <!-- Atenção necessária -->
+          <section class="panel dash-attention">
             <header class="panel-head">
               <div>
-                <h2 class="panel-title">OS por status</h2>
-                <p class="panel-sub" id="total-os-label">—</p>
-              </div>
-            </header>
-            <div class="panel-body"><div class="viz" id="chart-status"></div></div>
-          </section>
-
-          <section class="panel span-6">
-            <header class="panel-head">
-              <div>
-                <h2 class="panel-title">Carga por técnico</h2>
-                <p class="panel-sub" id="tec-sub">OS em aberto atribuídas a cada técnico</p>
-              </div>
-            </header>
-            <div class="panel-body"><div class="viz" id="chart-tecnicos"></div></div>
-          </section>
-
-          <section class="panel span-6">
-            <header class="panel-head">
-              <div>
-                <h2 class="panel-title">Ocorrências por categoria</h2>
-                <p class="panel-sub">Últimos 90 dias, sem canceladas</p>
-              </div>
-            </header>
-            <div class="panel-body"><div class="viz" id="chart-categorias"></div></div>
-          </section>
-
-          <section class="panel span-8">
-            <header class="panel-head">
-              <div>
-                <h2 class="panel-title">Requer atenção</h2>
+                <h2 class="panel-title">Atenção necessária</h2>
                 <p class="panel-sub" id="attention-sub">—</p>
               </div>
-              <a href="os.html" class="btn btn-sm btn-ghost">Ver lista completa</a>
+              <a href="os.html" class="panel-link" id="attention-link">Ver todas</a>
             </header>
             <div id="dash-alerts-grid"></div>
           </section>
 
-          <section class="panel span-4">
+          <!-- Últimas OS -->
+          <section class="panel dash-latest">
             <header class="panel-head">
               <div>
-                <h2 class="panel-title">Últimas atualizações</h2>
+                <h2 class="panel-title">Últimas OS</h2>
                 <p class="panel-sub" id="activity-count">—</p>
               </div>
+              <a href="os.html" class="panel-link">Ver lista</a>
             </header>
             <div class="activity" id="activity-list"></div>
           </section>
 
+          <!-- Celular: abre a área de indicadores e gráficos -->
+          <button type="button" class="dash-more-toggle" id="dash-more-toggle" aria-expanded="false" aria-controls="dash-more">
+            <span>Ver indicadores e gráficos</span>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          <!-- Indicadores secundários e gráficos (desktop sempre; celular recolhido) -->
+          <div class="dash-more" id="dash-more">
+
+            <section class="kpi-grid kpi-secondary" id="kpi-secondary" aria-label="Indicadores de desempenho"></section>
+
+            <section class="panel dash-chart-main">
+              <header class="panel-head">
+                <div>
+                  <h2 class="panel-title">Abertas × concluídas</h2>
+                  <p class="panel-sub">OS abertas e concluídas em cada mês</p>
+                </div>
+                <div class="segmented" role="tablist" aria-label="Período">
+                  <button class="chip chart-period-btn active" data-period="6" id="period-6">6M</button>
+                  <button class="chip chart-period-btn" data-period="12" id="period-12">12M</button>
+                </div>
+              </header>
+              <div class="panel-body"><div class="viz" id="chart-mensal"></div></div>
+            </section>
+
+            <section class="panel dash-chart-status">
+              <header class="panel-head">
+                <div>
+                  <h2 class="panel-title">OS por status</h2>
+                  <p class="panel-sub" id="total-os-label">—</p>
+                </div>
+              </header>
+              <div class="panel-body"><div class="viz" id="chart-status"></div></div>
+            </section>
+
+            <section class="panel dash-chart-tec">
+              <header class="panel-head">
+                <div>
+                  <h2 class="panel-title">Carga por técnico</h2>
+                  <p class="panel-sub" id="tec-sub">OS em aberto atribuídas a cada técnico</p>
+                </div>
+              </header>
+              <div class="panel-body"><div class="viz" id="chart-tecnicos"></div></div>
+            </section>
+
+            <section class="panel dash-chart-cat">
+              <header class="panel-head">
+                <div>
+                  <h2 class="panel-title">Ocorrências por categoria</h2>
+                  <p class="panel-sub">Últimos 90 dias, sem canceladas</p>
+                </div>
+              </header>
+              <div class="panel-body"><div class="viz" id="chart-categorias"></div></div>
+            </section>
+
+          </div>
         </div>
       </main>
     </div><!-- /main-wrapper -->
