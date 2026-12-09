@@ -146,18 +146,25 @@ export const SLAEngine = {
    */
   renderTableBadge(os) {
     var sla = this.calculate(os);
-    var visual = this.getVisual(sla.status);
 
     if (sla.status === SLA_STATUS.COMPLETED) {
-      return '<span style="font-size:12px; color:var(--text-muted);">—</span>';
+      return '<span class="sla-tag is-none">—</span>';
     }
 
-    var label = this.formatRemainingLabel(sla);
-    return (
-      '<span style="font-size:12px; font-weight:600; color:' + visual.colorDark + '; white-space:nowrap;">' +
-        visual.emoji + ' ' + label +
-      '</span>'
-    );
+    var cls = sla.status === SLA_STATUS.OVERDUE ? 'is-overdue' : (sla.status === SLA_STATUS.WARNING ? 'is-warning' : 'is-ok');
+    var label = sla.status === SLA_STATUS.OVERDUE
+      ? 'Atrasada ' + this._formatShort(Math.abs(sla.remainingHours))
+      : 'Restam ' + this._formatShort(sla.remainingHours);
+    return '<span class="sla-tag ' + cls + '" title="' + this.getVisual(sla.status).label + '">' + label + '</span>';
+  },
+
+  /** Formato curto para tabelas: 45min, 7h, 3d 4h */
+  _formatShort(hours) {
+    hours = Math.abs(hours);
+    if (hours < 1) return Math.max(1, Math.round(hours * 60)) + 'min';
+    if (hours < 48) return Math.round(hours) + 'h';
+    var d = Math.floor(hours / 24), h = Math.round(hours - d * 24);
+    return d + 'd' + (h ? ' ' + h + 'h' : '');
   },
 
   /**
