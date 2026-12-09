@@ -138,9 +138,9 @@ function renderKPIs(ordens) {
     { label: 'Concluídas no mês', value: fmtN(conclMes),
       foot: delta === 0 ? 'Igual ao mês anterior' : `<span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(delta)}</span> vs. mês anterior` },
     { label: 'SLA cumprido', value: slaPct == null ? '—' : `${slaPct}<small>%</small>`,
-      foot: rec.length ? `${noPrazo} de ${rec.length} nos últimos 30 dias` : 'Sem conclusões em 30 dias', meter: slaPct },
+      foot: rec.length ? `${noPrazo} de ${rec.length} nos últimos 30 dias` : 'Sem dados em 30 dias', meter: slaPct },
     { label: 'Tempo de atendimento', value: mttr ? `${mttr.v}<small>${mttr.u}</small>` : '—',
-      foot: rec.length ? `Média dos últimos 30 dias` : 'Sem conclusões em 30 dias' },
+      foot: rec.length ? `Média dos últimos 30 dias` : 'Sem dados em 30 dias' },
   ];
 
   const grid = document.getElementById('kpi-grid');
@@ -182,7 +182,7 @@ function renderChartMensal(ordens) {
       { name: 'Abertas', color: css('--chart-s1'), values: abertas },
       { name: 'Concluídas', color: css('--chart-s2'), values: concl },
     ],
-    height: 250,
+    height: box.clientWidth < 480 ? 190 : 250,
   });
 }
 
@@ -303,7 +303,7 @@ function renderActivity(ordens) {
   if (!list) return;
   const sorted = [...ordens]
     .sort((a, b) => new Date(b.atualizadoEm || b.criadoEm) - new Date(a.atualizadoEm || a.criadoEm))
-    .slice(0, 8);
+    .slice(0, 7);
   if (countEl) countEl.textContent = 'Movimentações mais recentes';
   if (!sorted.length) {
     list.innerHTML = `<div class="att-empty" style="border-top:0;margin-top:0">Nenhuma ordem de serviço registrada ainda.</div>`;

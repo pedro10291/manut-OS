@@ -166,7 +166,7 @@ export function showDownloadToast(url, filename, osNumero = '') {
     `<strong>${label}</strong> foi gerado. Clique em Baixar para salvar.`,
     'download',
     0,  // persistent
-    '📄 PDF Pronto',
+    'PDF pronto',
     {
       label: '⬇️ Baixar PDF',
       onClick: () => {

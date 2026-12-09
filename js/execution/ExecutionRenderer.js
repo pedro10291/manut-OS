@@ -1,6 +1,7 @@
 import { TechnicianView } from './views/TechnicianView.js';
 import { RequesterView } from './views/RequesterView.js';
 import { ConsultView } from './views/ConsultView.js';
+import { renderStatusBadge } from '../utils.js';
 
 export const ExecutionRenderer = {
   render(viewModel) {
@@ -41,10 +42,12 @@ export const ExecutionRenderer = {
     const spanPri = document.getElementById('exec-span-pri');
     
     if(title) title.textContent = vm.header.titulo;
-    if(osNum) osNum.textContent = `OS #${String(vm.numero).padStart(5,'0')}`;
+    if(osNum) osNum.textContent = `#${String(vm.numero).padStart(5,'0')}`;
+    const st = document.getElementById('exec-lbl-status');
+    if(st) st.innerHTML = renderStatusBadge(vm.header.status);
     if(loc) loc.textContent = vm.header.local;
     if(cat) cat.textContent = vm.header.categoria;
-    if(pri) pri.textContent = vm.header.prioridade;
+    if(pri) pri.textContent = ({ alta: 'alta', media: 'média', baixa: 'baixa' })[vm.header.prioridade] || vm.header.prioridade;
 
     if(spanPri) {
        if (vm.permissions.viewMode === 'requester') {

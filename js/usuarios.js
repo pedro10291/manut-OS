@@ -187,7 +187,7 @@ function renderUsuarios() {
                 ${u.setor && allSetores[u.setor] ? 
                   `<span style="background:${allSetores[u.setor].cor}20; color:${allSetores[u.setor].cor}; padding:2px 6px; border-radius:4px; font-weight:600; font-size:10px;">${escapeHtml(allSetores[u.setor].sigla)}</span>` : 
                   (u.setor ? `<span style="color:var(--text-muted);">${escapeHtml(u.setor)}</span>` : '<span style="color:var(--text-muted);">Sem setor</span>')}
-                ${u.criadoAutomaticamente ? '<span style="color:var(--warning); font-weight:600;">⚡ Primeiro admin</span>' : ''}
+                ${u.criadoAutomaticamente ? '<span style="color:var(--text-3); font-weight:500;">Primeiro admin</span>' : ''}
               </div>
             </div>
           </div>
@@ -394,7 +394,7 @@ function renderTecSelect(selectId, includeTecId, emptyText) {
   const opts = disponiveis.map(([id, t]) => {
     const tel = t.telefone || 'Sem telefone';
     const esp = t.especialidade || 'Geral';
-    return `<option value="${id}">📱 ${escapeHtml(tel)} • ${escapeHtml(esp)} - ${escapeHtml(t.nome)}</option>`;
+    return `<option value="${id}">${escapeHtml(tel)} · ${escapeHtml(esp)} - ${escapeHtml(t.nome)}</option>`;
   }).join('');
 
   let emptyState = document.getElementById(selectId + '-empty');

@@ -1064,9 +1064,9 @@ Sistema OS v2`;
     if (!sel.value) {
       telText.textContent = 'Nenhum técnico selecionado';
     } else if (tel) {
-      telText.innerHTML = `<strong>${escapeHtml(opt.dataset.nome)}</strong> · 📱 ${escapeHtml(tel)}`;
+      telText.innerHTML = `<strong>${escapeHtml(opt.dataset.nome)}</strong> · ${escapeHtml(tel)}`;
     } else {
-      telText.innerHTML = `<strong>${escapeHtml(opt.dataset.nome)}</strong> · <span style="color:var(--warning);">⚠ Sem telefone cadastrado — WhatsApp não disponível</span>`;
+      telText.innerHTML = `<strong>${escapeHtml(opt.dataset.nome)}</strong> · <span style="color:var(--warning);">Sem telefone cadastrado, WhatsApp indisponível</span>`;
     }
   };
   sel.addEventListener('change', updateTelInfo);
