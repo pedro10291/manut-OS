@@ -4,7 +4,7 @@
    histórico, SLA, PDF, Excel
    ======================================================= */
 
-import { STATUS } from './status.js';
+import { STATUS, normalizeStatus } from './status.js';
 import { requireAuth, fazerLogout, getUsuarioAtual } from './auth.js';
 import { initUI, showToast, showDownloadToast, openDrawer, closeDrawer, confirmAction, renderSidebarUser, applyRoleVisibility, hideLoader, debounce } from './ui.js';
 import {
@@ -141,7 +141,7 @@ function listenOrdens(user, openId = null) {
 
   onValue(dbRef, (snap) => {
     const raw = snap.val() || {};
-    let ordens = Object.entries(raw).map(([id, os]) => ({ id, ...os }));
+    let ordens = Object.entries(raw).map(([id, os]) => normalizeStatus({ id, ...os }));
 
     // Re-filtra na memória (fallback seguro se as regras não travarem)
     if (user.role === 'tecnico' && user.uid) {

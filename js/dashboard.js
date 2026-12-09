@@ -3,7 +3,7 @@
    Sprint 1.2 — Painel Executivo Premium
    ======================================================= */
 
-import { STATUS } from './status.js';
+import { STATUS, normalizeStatus } from './status.js';
 import { requireAuth, fazerLogout, getUsuarioAtual } from './auth.js';
 import { initUI, showToast, renderSidebarUser, applyRoleVisibility, hideLoader } from './ui.js';
 import {
@@ -49,7 +49,7 @@ function listenOrdens(user) {
   
   onValue(ordensRef, (snap) => {
     const raw = snap.val() || {};
-    let ordens = Object.entries(raw).map(([id, os]) => ({ id, ...os }));
+    let ordens = Object.entries(raw).map(([id, os]) => normalizeStatus({ id, ...os }));
 
     // Fallback de compatibilidade (tecUid vs tecId)
     if (user.role === 'tecnico' && user.tecId) {

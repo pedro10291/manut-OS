@@ -64,9 +64,10 @@ export function formatDuration(minutes) {
 
 
 // ── Status Helpers ──
-import { STATUS, STATUS_META } from './status.js';
+import { STATUS, STATUS_META, normalizeStatus } from './status.js';
 
 export function getStatusConfig(status) {
+  status = normalizeStatus({ status }).status;
   if (STATUS_META[status]) {
     return STATUS_META[status];
   }

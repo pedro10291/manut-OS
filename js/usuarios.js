@@ -3,7 +3,7 @@
    Listagem de usuários, convites, equipe técnica
    ======================================================= */
 
-import { STATUS } from './status.js';
+import { STATUS, normalizeStatus } from './status.js';
 import { requireAuth, criarConvite, getUsuarioAtual } from './auth.js';
 import { initUI, showToast, openDrawer, closeDrawer, confirmAction, renderSidebarUser, applyRoleVisibility, hideLoader } from './ui.js';
 import UserService from './services/UserService.js';
@@ -222,7 +222,7 @@ function renderTecnicos() {
   const grid = document.getElementById('tecnicos-grid');
   if (!grid) return;
 
-  const activeOS = Object.values(allOS).filter(o => o.status !== STATUS.FINALIZADA && o.status !== STATUS.CANCELADA);
+  const activeOS = Object.values(allOS).map(normalizeStatus).filter(o => o.status !== STATUS.FINALIZADA && o.status !== STATUS.CANCELADA);
 
   let entries = Object.entries(allTecnicos);
 

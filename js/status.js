@@ -15,6 +15,23 @@ export const STATUS = {
 };
 
 /**
+ * Status antigos (gravados por versões anteriores) -> status atuais.
+ * Aplicado na leitura; a próxima gravação da OS já salva o valor novo.
+ */
+export const LEGACY_STATUS = {
+  concluida: 'finalizada',
+  em_andamento: 'andamento',
+  aguardando: 'aguardando_assinatura'
+};
+
+export function normalizeStatus(os) {
+  if (!os) return os;
+  let st = LEGACY_STATUS[os.status] || os.status;
+  if (st === 'criada') st = os.tecUid ? 'atribuida' : 'aberta';
+  return st === os.status ? os : { ...os, status: st };
+}
+
+/**
  * Metadados visuais de apresentação de cada Status.
  */
 export const STATUS_META = {
